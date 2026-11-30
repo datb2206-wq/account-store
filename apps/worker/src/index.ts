@@ -200,8 +200,8 @@ async function main() {
   await queue.upsertJobScheduler(JOBS.sweepPix, { every: 60_000 }, { name: JOBS.sweepPix });
   await queue.upsertJobScheduler(JOBS.monitor, { every: 5 * 60_000 }, { name: JOBS.monitor });
   await queue.upsertJobScheduler(JOBS.dailyReport, { pattern: '55 23 * * *', tz: 'Asia/Ho_Chi_Minh' }, { name: JOBS.dailyReport });
-  await queue.upsertJobScheduler(JOBS.balanceReport, { pattern: '30 8 * * *', tz: 'Asia/Ho_Chi_Minh' }, { name: JOBS.balanceReport });
-  await queue.upsertJobScheduler(JOBS.balanceWatch, { every: 30 * 60_000 }, { name: JOBS.balanceWatch });
+  await queue.upsertJobScheduler(JOBS.balanceReport, { pattern: '55 23 * * *', tz: 'Asia/Ho_Chi_Minh' }, { name: JOBS.balanceReport });
+  await queue.upsertJobScheduler(JOBS.balanceWatch, { every: 10 * 60_000 }, { name: JOBS.balanceWatch });
   await queue.upsertJobScheduler(JOBS.automations, { every: AUTOMATION_EVERY_MS }, { name: JOBS.automations });
   if (FX_RATES_URL) {
     await queue.upsertJobScheduler(JOBS.updateFx, { every: FX_UPDATE_HOURS * 3600_000 }, { name: JOBS.updateFx });

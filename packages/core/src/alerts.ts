@@ -370,7 +370,7 @@ export function productStatusLines(r: Awaited<ReturnType<typeof productStatusSum
 }
 
 // ---------------------------------------------------------------- Số dư tài khoản nguồn API (NCC), tính bằng VNĐ
-// Dưới ngưỡng -> chấm đỏ + dòng cảnh báo. Gửi nhóm lúc 08:30 mỗi ngày, và ngay khi 1 nguồn tụt dưới ngưỡng (nhắc lại sau 6 giờ).
+// Dưới ngưỡng -> chấm đỏ + dòng cảnh báo. Gửi nhóm lúc 23:55 mỗi ngày, và ngay khi 1 nguồn tụt dưới ngưỡng (nhắc lại sau 6 giờ).
 export const LOW_BALANCE_VND = 300_000;
 const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 
@@ -432,7 +432,7 @@ async function sendToGroup(text: string, withButtons: boolean) {
   return true;
 }
 
-// 08:30 mỗi ngày
+// 23:55 mỗi ngày
 export async function sendBalanceReport() {
   try {
     const r = await buildBalanceReport();
@@ -443,7 +443,7 @@ export async function sendBalanceReport() {
   }
 }
 
-// Mỗi 30 phút: có nguồn tụt dưới ngưỡng thì báo ngay (mỗi nguồn nhắc lại sau 6 giờ)
+// Mỗi 10 phút: có nguồn tụt dưới ngưỡng thì báo ngay (mỗi nguồn nhắc lại sau 6 giờ)
 export async function watchSupplierBalances() {
   try {
     const s = await getTelegramSettings();
