@@ -71,7 +71,7 @@ export default async function AdminSupplierDetailPage({ params }: { params: Prom
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/suppliers" className="text-sm text-zinc-500 hover:underline">← Kết nối API</Link>
+        <Link href="/admin/suppliers" className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-800">← Kết nối API</Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">{supplier.name}</h1>
           <Badge value={supplier.isActive ? 'Bật' : 'Tắt'} tone={supplier.isActive ? 'green' : 'gray'} />

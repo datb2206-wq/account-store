@@ -24,7 +24,7 @@ export default async function ProductLayout({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/products" className="text-sm text-zinc-500 hover:underline">← Sản phẩm</Link>
+        <Link href="/admin/products" className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-800">← Sản phẩm</Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">{localized(product.name)}</h1>
           <Badge value={product.isActive ? 'Đang bán' : 'Đã ẩn'} tone={product.isActive ? 'green' : 'gray'} />

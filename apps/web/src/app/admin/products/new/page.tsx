@@ -17,7 +17,7 @@ export default async function NewProductPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/products" className="text-sm text-zinc-500 hover:underline">← Sản phẩm</Link>
+        <Link href="/admin/products" className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-800">← Sản phẩm</Link>
         <h1 className="mt-1 text-2xl font-semibold">Thêm sản phẩm</h1>
       </div>
       {categories.length === 0 ? (

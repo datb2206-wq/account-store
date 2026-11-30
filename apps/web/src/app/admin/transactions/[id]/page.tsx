@@ -84,7 +84,7 @@ export default async function AdminTransactionDetailPage({ params }: { params: P
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/transactions" className="text-sm text-zinc-500 hover:underline">← Giao dịch</Link>
+        <Link href="/admin/transactions" className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-800">← Giao dịch</Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">{t.type} · {formatUsd(t.amount)}</h1>
           <Badge value={t.status} />

@@ -64,7 +64,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/orders" className="text-sm text-zinc-500 hover:underline">← Đơn hàng</Link>
+        <Link href="/admin/orders" className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 hover:text-indigo-800">← Đơn hàng</Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="font-mono text-2xl font-semibold">{order.code}</h1>
           <Badge value={order.status} />
