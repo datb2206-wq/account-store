@@ -4,7 +4,7 @@ import { prisma, type Prisma } from '@accszone/database';
 import { adminRoute, badRequest } from '@/lib/admin-route';
 import { writeAudit } from '@/lib/audit';
 import { getClientIp, readJson } from '@/lib/http';
-import { deleteWebhook, setWebhook } from '@/lib/telegram-bot';
+import { deleteWebhook, setWebhook, syncAdminCommands } from '@/lib/telegram-bot';
 
 // Lưu cấu hình Telegram. botToken để trống = giữ token đang dùng (trang admin không hiện lại token).
 export const PUT = adminRoute(async (req, _ctx, user) => {
@@ -22,6 +22,7 @@ export const PUT = adminRoute(async (req, _ctx, user) => {
     if (!site.startsWith('https://')) throw badRequest('Telegram chỉ gọi được web chạy HTTPS (tên miền thật).');
     try {
       await setWebhook(value.botToken, `${site}/api/webhooks/telegram/admin`);
+      await syncAdminCommands(value.botToken);
     } catch (err) {
       throw badRequest(`Không đăng ký được webhook: ${err instanceof Error ? err.message : err}`);
     }

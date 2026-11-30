@@ -1,7 +1,7 @@
 // Bot admin: chính bot "Thông báo Telegram" (Admin > Thông báo Telegram), bật thêm "Nhận lệnh admin".
 // Chỉ nhân viên đã liên kết Telegram (Admin > Thông báo Telegram > Kết nối Telegram của tôi) mới dùng được,
 // mỗi lệnh kiểm tra đúng quyền như trên web (lib/permissions.ts) và ghi nhật ký hoạt động.
-import { adjustBalance, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
+import { adjustBalance, buildDailyReport, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
 import { Prisma, prisma } from '@accszone/database';
 import { periodStarts, periodStats } from './admin-stats';
 import { writeAudit } from './audit';
@@ -38,8 +38,10 @@ interface Ctx {
 }
 
 const HELP = `🤖 <b>Lệnh admin</b>
+/menu — menu nút bấm (tiện dùng trên điện thoại)
+/baocao — báo cáo hôm nay (đơn, doanh thu, lãi, nạp, số dư nguồn API)
 /doanhthu — doanh thu, lợi nhuận hôm nay / tuần / tháng
-/sodu — số dư các nguồn API
+/sodu — số dư các nguồn API + tổng + đã tiêu hôm nay
 /nap — yêu cầu nạp tiền đang chờ duyệt
 /don &lt;mã đơn&gt; — tra đơn, hoàn tiền
 /khach &lt;email hoặc username&gt; — xem khách
@@ -231,6 +233,10 @@ async function onCommand(ctx: Ctx, text: string) {
     case '/start':
     case '/help':
       return sendText(ctx.token, ctx.chatId, HELP);
+    case '/menu':
+      return showMenu(ctx);
+    case '/baocao':
+      return allowed(ctx, 'dashboard.view') ? dailyReport(ctx) : deny(ctx);
     case '/doanhthu':
       return allowed(ctx, 'dashboard.view') ? revenue(ctx) : deny(ctx);
     case '/sodu':
@@ -286,6 +292,22 @@ async function onCallback(ctx: Ctx, data: string, cbId: string) {
       return markWarrantyDone(ctx, cbId);
     case 'noop':
       return answerCallback(ctx.token, cbId);
+    // Menu nút bấm (/menu)
+    case 'mn':
+      await answerCallback(ctx.token, cbId);
+      return showMenu(ctx);
+    case 'bc':
+      await answerCallback(ctx.token, cbId, '⏳ Đang lấy báo cáo…');
+      return allowed(ctx, 'dashboard.view') ? dailyReport(ctx) : deny(ctx);
+    case 'sd':
+      await answerCallback(ctx.token, cbId, '⏳ Đang hỏi số dư các nguồn…');
+      return allowed(ctx, 'suppliers.view') ? supplierBalances(ctx) : deny(ctx);
+    case 'dt':
+      await answerCallback(ctx.token, cbId);
+      return allowed(ctx, 'dashboard.view') ? revenue(ctx) : deny(ctx);
+    case 'np':
+      await answerCallback(ctx.token, cbId);
+      return allowed(ctx, 'payments.view') ? pendingDeposits(ctx) : deny(ctx);
     case 'tp':
       if (!allowed(ctx, 'products.edit')) return answerCallback(ctx.token, cbId, '⛔ Không có quyền sửa sản phẩm');
       return toggleProduct(ctx, id, cbId);
@@ -303,23 +325,76 @@ async function revenue(ctx: Ctx) {
   return sendText(ctx.token, ctx.chatId, ['📊 <b>Doanh thu</b>', line('Hôm nay', today), line('Tuần này', week), line('Tháng này', month)].join('\n'));
 }
 
+const menuKb = (): Keyboard => [
+  [{ text: '📊 Báo cáo hôm nay', callback_data: 'bc' }, { text: '💼 Số dư nguồn API', callback_data: 'sd' }],
+  [{ text: '📈 Doanh thu', callback_data: 'dt' }, { text: '💳 Nạp chờ duyệt', callback_data: 'np' }],
+];
+
+function showMenu(ctx: Ctx) {
+  return sendText(
+    ctx.token,
+    ctx.chatId,
+    '🤖 <b>Menu admin</b>\nBấm nút bên dưới.\n\nTra cứu thì gõ lệnh:\n/don &lt;mã đơn&gt; · /khach &lt;email/username&gt; · /sp &lt;từ khóa&gt;\n/congtien &lt;email&gt; &lt;số USD&gt; &lt;ghi chú&gt;',
+    menuKb(),
+  );
+}
+
+async function dailyReport(ctx: Ctx) {
+  const text = await buildDailyReport();
+  return sendText(ctx.token, ctx.chatId, text.replace('Báo cáo cuối ngày', 'Báo cáo hôm nay (tới lúc này)'), [[{ text: '🔄 Cập nhật', callback_data: 'bc' }, { text: '💼 Số dư nguồn API', callback_data: 'sd' }]]);
+}
+
 async function supplierBalances(ctx: Ctx) {
   const suppliers = await prisma.supplier.findMany({ orderBy: { createdAt: 'asc' } });
   if (!suppliers.length) return sendText(ctx.token, ctx.chatId, 'Chưa có nguồn API nào.');
+  // Tiền vốn đã tiêu ở từng nguồn hôm nay (đơn hoàn tất từ 0h giờ VN)
+  const spent = await prisma.order.groupBy({
+    by: ['supplierId'],
+    where: { status: 'COMPLETED', supplierId: { not: null }, createdAt: { gte: periodStarts().today } },
+    _count: { _all: true },
+    _sum: { quantity: true },
+  });
+  const costRows = await prisma.$queryRaw<{ supplierId: string; cost: string }[]>(Prisma.sql`
+    SELECT "supplierId", coalesce(sum(quantity * coalesce("unitCost", 0)), 0)::text AS cost
+    FROM orders WHERE status = 'COMPLETED' AND "supplierId" IS NOT NULL AND "createdAt" >= ${periodStarts().today}
+    GROUP BY "supplierId"`);
+  const costOf = new Map(costRows.map((r) => [r.supplierId, Number(r.cost)]));
+  const ordersOf = new Map(spent.map((r) => [r.supplierId, r._count._all]));
+  let total = 0;
+  let errors = 0;
   const rows = await Promise.all(
     suppliers.map(async (s) => {
-      if (!s.isActive) return `⚪ ${escapeHtml(s.name)}: đang tắt`;
+      const today = ordersOf.get(s.id) ? `\n    ↳ hôm nay: ${ordersOf.get(s.id)} đơn · tiêu ${formatUsd(costOf.get(s.id) ?? 0)}` : '';
+      if (!s.isActive) return `⚪ ${escapeHtml(s.name)}: đang tắt${today}`;
       try {
         const client = supplierClient(s);
-        if (!client.getBalance) return `⚪ ${escapeHtml(s.name)}: nguồn không có API số dư`;
-        const value = await Promise.race([client.getBalance(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('quá thời gian chờ')), 8_000))]);
-        return `🟢 ${escapeHtml(s.name)}: <b>${formatUsd(Number(value))}</b>`;
+        if (!client.getBalance) return `⚪ ${escapeHtml(s.name)}: nguồn không có API số dư${today}`;
+        const value = Number(await Promise.race([client.getBalance(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('quá thời gian chờ')), 10_000))]));
+        total += value;
+        const low = value < 5 ? ' ⚠️ sắp hết' : '';
+        return `🟢 ${escapeHtml(s.name)}: <b>${formatUsd(value)}</b>${low}${today}`;
       } catch (err) {
-        return `🔴 ${escapeHtml(s.name)}: ${escapeHtml((err instanceof Error ? err.message : String(err)).slice(0, 100))}`;
+        errors++;
+        return `🔴 ${escapeHtml(s.name)}: lỗi – ${escapeHtml((err instanceof Error ? err.message : String(err)).slice(0, 100))}${today}`;
       }
     }),
   );
-  return sendText(ctx.token, ctx.chatId, ['💼 <b>Số dư nguồn API</b>', ...rows].join('\n'));
+  const time = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const spentTotal = [...costOf.values()].reduce((a, b) => a + b, 0);
+  return sendText(
+    ctx.token,
+    ctx.chatId,
+    [
+      '💼 <b>SỐ DƯ NGUỒN API</b>',
+      '━━━━━━━━━━━━━━━━',
+      ...rows,
+      '━━━━━━━━━━━━━━━━',
+      `💰 Tổng số dư: <b>${formatUsd(total)}</b>${errors ? ` (chưa tính ${errors} nguồn lỗi)` : ''}`,
+      `🛒 Đã tiêu hôm nay: <b>${formatUsd(spentTotal)}</b>`,
+      `🕒 ${time}`,
+    ].join('\n'),
+    [[{ text: '🔄 Cập nhật', callback_data: 'sd' }, { text: '📊 Báo cáo hôm nay', callback_data: 'bc' }]],
+  );
 }
 
 // ---------------------------------------------------------------- Nạp tiền

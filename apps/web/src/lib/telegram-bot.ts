@@ -178,6 +178,20 @@ export async function setWebhook(botToken: string, url: string) {
 
 export const deleteWebhook = (botToken: string) => tg(botToken, 'deleteWebhook', {}).catch(() => {});
 
+export const ADMIN_COMMANDS = [
+  ['menu', '🤖 Menu nút bấm'],
+  ['baocao', '📊 Báo cáo hôm nay'],
+  ['sodu', '💼 Số dư nguồn API'],
+  ['doanhthu', '📈 Doanh thu hôm nay / tuần / tháng'],
+  ['nap', '💳 Nạp tiền chờ duyệt'],
+  ['don', '🧾 Tra đơn: /don <mã đơn>'],
+  ['khach', '👤 Tra khách: /khach <email/username>'],
+  ['sp', '🔎 Tìm sản phẩm: /sp <từ khóa>'],
+  ['congtien', '💵 Cộng/trừ tiền: /congtien <email> <USD> <ghi chú>'],
+] as const;
+export const syncAdminCommands = (botToken: string) =>
+  tg(botToken, 'setMyCommands', { commands: ADMIN_COMMANDS.map(([command, description]) => ({ command, description })) }).catch(() => {});
+
 export const getMe = (botToken: string) => tg<{ id: number; username: string; first_name: string }>(botToken, 'getMe');
 
 // Telegram gửi lại update nếu web trả lời chậm -> mỗi update chỉ xử lý 1 lần

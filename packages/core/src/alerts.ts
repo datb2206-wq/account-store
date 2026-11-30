@@ -371,6 +371,12 @@ export function productStatusLines(r: Awaited<ReturnType<typeof productStatusSum
 export async function sendDailyReport() {
   const s = await getTelegramSettings();
   if (!s.enabled || !s.alerts.dailyReport) return { skipped: true };
+  await sendAlert('dailyReport', await buildDailyReport());
+  return { sent: true };
+}
+
+// Nội dung báo cáo từ 0h (giờ VN) tới lúc gọi: dùng cho báo cáo 23:55 và lệnh /baocao của bot admin
+export async function buildDailyReport() {
   const vn = new Date(Date.now() + VN_OFFSET);
   const start = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - VN_OFFSET);
 
@@ -411,6 +417,5 @@ export async function sendDailyReport() {
     balances.length ? `🏦 Số dư nguồn API:\n${balances.join('\n')}` : '🏦 Chưa có nguồn API nào đang bật',
     ...(await productStatusSummary().then(productStatusLines).catch(() => [])),
   ].join('\n');
-  await sendAlert('dailyReport', text);
-  return { sent: true };
+  return text;
 }
