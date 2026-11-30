@@ -170,8 +170,22 @@ export default async function ShopPage({
       <main className="site-container space-y-6 py-6 sm:py-8">
         {/* Banner (Admin > Giao diện): chỉ ở trang tổng, không hiện khi đang tìm kiếm / xem 1 danh mục */}
         {assets.banner && !q && !selected && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={assets.banner} alt={t.title} fetchPriority="high" className="block max-h-[400px] w-full rounded-xl object-cover" />
+          // Hiệu ứng lấp lánh: ảnh phát sáng nhịp nhàng + vệt sáng quét ngang + đốm sao nhấp nháy (tắt khi máy bật giảm chuyển động)
+          <div className="banner-fx relative overflow-hidden rounded-xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={assets.banner} alt={t.title} fetchPriority="high" className="block max-h-[400px] w-full object-cover" />
+            <span className="banner-shine" aria-hidden />
+            <span className="banner-spark" style={{ left: '18%', top: '30%', animationDelay: '0s' }} />
+            <span className="banner-spark" style={{ left: '34%', top: '72%', animationDelay: '1.1s' }} />
+            <span className="banner-spark" style={{ left: '47%', top: '22%', animationDelay: '2.3s' }} />
+            <span className="banner-spark" style={{ left: '58%', top: '78%', animationDelay: '0.6s' }} />
+            <span className="banner-spark" style={{ left: '66%', top: '28%', animationDelay: '1.8s' }} />
+            <span className="banner-spark" style={{ left: '79%', top: '68%', animationDelay: '2.9s' }} />
+            <span className="banner-spark" style={{ left: '88%', top: '35%', animationDelay: '0.3s' }} />
+            <span className="banner-spark" style={{ left: '12%', top: '70%', animationDelay: '3.4s' }} />
+            <span className="banner-spark" style={{ left: '73%', top: '15%', animationDelay: '1.4s' }} />
+            <span className="banner-spark" style={{ left: '27%', top: '18%', animationDelay: '2.6s' }} />
+          </div>
         )}
         {/* Khung thông báo nổi bật của shop: chỉ ở trang tổng */}
         {!q && !selected && <TrustNotice locale={locale} />}
