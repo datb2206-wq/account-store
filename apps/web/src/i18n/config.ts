@@ -55,6 +55,13 @@ export interface Plural {
 }
 
 // Số nguyên theo kiểu của ngôn ngữ: pt-BR 493.856, en 493,856
+// SEO: canonical + hreflang (ngôn ngữ mặc định của web, VD pt-BR) + x-default cho cùng 1 URL
+export const seoAlternates = (path: string, locale: Locale) => ({
+  canonical: path,
+  languages: { [LOCALE_META[locale].htmlLang]: path, 'x-default': path },
+});
+export const ogLocale = (locale: Locale) => LOCALE_META[locale].htmlLang.replace('-', '_');
+
 export const formatNum = (n: number, locale: Locale) => n.toLocaleString(LOCALE_META[locale].htmlLang);
 
 export function plural(locale: Locale, n: number, forms: Plural) {

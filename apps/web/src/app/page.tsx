@@ -10,6 +10,7 @@ import { MaintenanceScreen } from '@/components/maintenance-screen';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { StatCard } from '@/components/stat-card';
+import { ogLocale, seoAlternates } from '@/i18n/config';
 import { TelegramBanner } from '@/components/telegram-promo';
 import { TrustNotice } from '@/components/shop/trust-notice';
 import { formatFx, formatNum, plural, fmt, type Locale } from '@/i18n/config';
@@ -44,7 +45,7 @@ const SOLD_TTL_SEC = 60;
 
 // Mỗi danh mục có tiêu đề và URL riêng để máy tìm kiếm lập chỉ mục; trang kết quả tìm kiếm thì không
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ category?: string; q?: string }> }): Promise<Metadata> {
-  const [params, { locale, d }, { name: siteName }] = await Promise.all([searchParams, getI18n(), getSiteConfig()]);
+  const [params, { locale, d }, { name: siteName }, assets] = await Promise.all([searchParams, getI18n(), getSiteConfig(), getSiteAssets()]);
   const category = params.category
     ? await prisma.category.findFirst({ where: { slug: params.category, isActive: true }, select: { slug: true, name: true, description: true } })
     : null;
@@ -54,8 +55,15 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     // Template của root layout không áp dụng cho page cùng segment -> tự ghép tên website
     ...(title && { title: { absolute: `${title} · ${siteName}` } }),
     description,
-    alternates: { canonical: category ? `/?category=${encodeURIComponent(category.slug)}` : '/' },
-    openGraph: { type: 'website', siteName, title: title ?? siteName, description },
+    alternates: seoAlternates(category ? `/?category=${encodeURIComponent(category.slug)}` : '/', locale),
+    openGraph: {
+      type: 'website',
+      siteName,
+      title: title ?? siteName,
+      description,
+      locale: ogLocale(locale),
+      ...(assets.ogImage && { images: [{ url: assets.ogImage, width: 1200, height: 630 }] }),
+    },
     ...(params.q && { robots: { index: false, follow: true } }),
   };
 }

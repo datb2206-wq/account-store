@@ -5,7 +5,7 @@ import { cache } from 'react';
 import { prisma } from '@accszone/database';
 import { BlogContent } from '@/components/blog-content';
 import { LocalTime } from '@/components/local-time';
-import { fmt } from '@/i18n/config';
+import { fmt, ogLocale, seoAlternates } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
 
 const getPost = cache((slug: string) =>
@@ -16,13 +16,13 @@ const getPost = cache((slug: string) =>
 );
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const post = await getPost((await params).slug);
+  const [post, { locale }] = await Promise.all([getPost((await params).slug), getI18n()]);
   if (!post) return {};
   return {
     title: post.title,
     description: post.excerpt ?? undefined,
-    alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { type: 'article', title: post.title, description: post.excerpt ?? undefined, images: post.coverUrl ? [post.coverUrl] : undefined },
+    alternates: seoAlternates(`/blog/${post.slug}`, locale),
+    openGraph: { type: 'article', locale: ogLocale(locale), title: post.title, description: post.excerpt ?? undefined, images: post.coverUrl ? [post.coverUrl] : undefined },
   };
 }
 

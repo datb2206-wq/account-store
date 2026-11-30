@@ -3,7 +3,7 @@ import { Inter } from 'next/font/google';
 import { SiteChrome } from '@/components/site-chrome';
 import { StorefrontOnly } from '@/components/storefront-only';
 import { I18nProvider } from '@/i18n/client';
-import { LOCALE_META } from '@/i18n/config';
+import { LOCALE_META, ogLocale, seoAlternates } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
 import { getSiteConfig, getSiteUrl } from '@/lib/site';
 import { getSiteAssets } from '@/lib/site-assets';
@@ -16,12 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(url),
     title: { default: name, template: `%s · ${name}` },
     description: d.meta.description,
+    alternates: seoAlternates('/', locale),
     openGraph: {
       type: 'website',
       siteName: name,
       title: name,
       description: d.meta.description,
-      locale: LOCALE_META[locale].htmlLang.replace('-', '_'),
+      locale: ogLocale(locale),
       ...(assets.ogImage && { images: [{ url: assets.ogImage, width: 1200, height: 630 }] }),
     },
     // Favicon admin tải lên (Admin > Giao diện), không có thì dùng public/icon.svg

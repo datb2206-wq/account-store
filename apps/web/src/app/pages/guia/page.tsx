@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { seoAlternates } from '@/i18n/config';
 import { BlogContent } from '@/components/blog-content';
 import { getI18n } from '@/i18n/server';
 
@@ -66,7 +67,7 @@ const content = (locale: string) => (locale === 'pt' ? BODY.pt : BODY.en);
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getI18n();
-  return { title: content(locale).title, description: content(locale).description, alternates: { canonical: '/pages/guia' } };
+  return { title: content(locale).title, description: content(locale).description, alternates: seoAlternates('/pages/guia', locale) };
 }
 
 export default async function GuidePage() {

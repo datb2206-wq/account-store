@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@accszone/database';
 import { LocalTime } from '@/components/local-time';
+import { seoAlternates } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
 import { buildHref } from '@/lib/url';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { d } = await getI18n();
-  return { title: d.blog.title, description: d.blog.subtitle, alternates: { canonical: '/blog' } };
+  const { d, locale } = await getI18n();
+  return { title: d.blog.title, description: d.blog.subtitle, alternates: seoAlternates('/blog', locale) };
 }
 
 export default async function BlogListPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {

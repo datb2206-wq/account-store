@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CONTENT_PAGES, type ContentPage } from '@accszone/core';
 import { BlogContent } from '@/components/blog-content';
+import { seoAlternates } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { CONTENT_PAGE_LABEL, getSiteExtras } from '@/lib/site-extras';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -15,8 +17,8 @@ async function load(slug: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = await load((await params).slug);
-  return page ? { title: page.title, alternates: { canonical: `/pages/${(await params).slug}` } } : {};
+  const [page, { locale }] = await Promise.all([load((await params).slug), getI18n()]);
+  return page ? { title: page.title, alternates: seoAlternates(`/pages/${(await params).slug}`, locale) } : {};
 }
 
 export default async function ContentPageView({ params }: Props) {
