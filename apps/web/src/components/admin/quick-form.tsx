@@ -4,9 +4,48 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiRequest } from '@/lib/client-api';
 
+// Nút "Tải ảnh lên": gửi ảnh tới API upload rồi điền link vào ô (url) hoặc chèn dòng ![mô tả](link) vào nội dung (textarea)
+function UploadButton({ url, target, insert }: { url: string; target: string; insert: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setMsg(null);
+    const body = new FormData();
+    body.append('file', file);
+    const res = await apiRequest<{ url?: string }>(url, 'POST', body);
+    setBusy(false);
+    const link = res.data.url;
+    if (!res.ok || !link) return setMsg(res.data.error ?? 'Tải ảnh thất bại');
+    const el = document.getElementById(target) as HTMLInputElement | HTMLTextAreaElement | null;
+    if (!el) return;
+    if (insert) {
+      const alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/[[\]]/g, '').trim();
+      const line = `![${alt}](${link})`;
+      const pos = el.selectionStart ?? el.value.length;
+      const before = el.value.slice(0, pos).replace(/\s*$/, '');
+      const after = el.value.slice(pos).replace(/^\s*/, '');
+      el.value = `${before}${before ? '\n\n' : ''}${line}${after ? '\n\n' : ''}${after}`;
+    } else el.value = link;
+    setMsg(insert ? '✓ Đã chèn ảnh vào nội dung (sửa chữ trong [ ] thành mô tả ảnh)' : '✓ Đã tải ảnh lên');
+  }
+  return (
+    <span className="ml-2 inline-flex items-center gap-2">
+      <label className={`cursor-pointer rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 ${busy ? 'opacity-60' : ''}`}>
+        {busy ? 'Đang tải…' : insert ? '🖼 Chèn ảnh' : '⬆️ Tải ảnh lên'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPick} disabled={busy} />
+      </label>
+      {msg && <span className={`text-xs ${msg.startsWith('✓') ? 'text-emerald-600' : 'text-red-600'}`}>{msg}</span>}
+    </span>
+  );
+}
+
 export type Field =
-  | { name: string; label: string; type?: 'text' | 'number' | 'date' | 'url'; placeholder?: string; required?: boolean; step?: string; span?: 2; hint?: string; defaultValue?: string | number }
-  | { name: string; label: string; type: 'textarea'; rows?: number; placeholder?: string; required?: boolean; span?: 2; hint?: string; defaultValue?: string }
+  | { name: string; label: string; type?: 'text' | 'number' | 'date' | 'url'; placeholder?: string; required?: boolean; step?: string; span?: 2; hint?: string; defaultValue?: string | number; upload?: string }
+  | { name: string; label: string; type: 'textarea'; rows?: number; placeholder?: string; required?: boolean; span?: 2; hint?: string; defaultValue?: string; upload?: string }
   | { name: string; label: string; type: 'select'; options: { value: string; label: string }[]; span?: 2; hint?: string; defaultValue?: string }
   | { name: string; label: string; type: 'multiselect'; options: { value: string; label: string }[]; span?: 2; hint?: string; defaultValue?: string[] }
   | { name: string; label: string; type: 'checkbox'; span?: 2; hint?: string; defaultValue?: boolean };
@@ -81,7 +120,10 @@ export function QuickForm({
           }
           return (
             <div key={f.name} className={span}>
-              <label htmlFor={id} className="label">{f.label}</label>
+              <label htmlFor={id} className="label">
+                {f.label}
+                {'upload' in f && f.upload && <UploadButton url={f.upload} target={id} insert={f.type === 'textarea'} />}
+              </label>
               {f.type === 'textarea' ? (
                 <textarea id={id} name={f.name} rows={f.rows ?? 6} placeholder={f.placeholder} required={f.required} defaultValue={f.defaultValue} className="input" aria-invalid={!!err} />
               ) : f.type === 'select' ? (

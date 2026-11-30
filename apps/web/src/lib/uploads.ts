@@ -45,6 +45,26 @@ export async function readProof(key: string) {
   }
 }
 
+// Ảnh blog admin tải lên (ảnh bìa, ảnh trong bài). Công khai qua /media/blog/<file> (route có cache dài).
+export const MAX_BLOG_IMAGE_BYTES = 4 * 1024 * 1024;
+const BLOG_FILE_RE = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+
+export async function saveBlogImage(file: File): Promise<string> {
+  if (file.size > MAX_BLOG_IMAGE_BYTES) throw new UploadError('Ảnh tối đa 4 MB');
+  const buf = Buffer.from(await file.arrayBuffer());
+  const ext = sniff(buf);
+  if (!ext) throw new UploadError('Chỉ nhận ảnh JPG, PNG hoặc WebP');
+  const name = `${randomUUID()}.${ext}`;
+  await prisma.uploadedFile.create({ data: { key: `blog/${name}`, data: buf, mime: MIME[ext], size: buf.length } });
+  return name;
+}
+
+export async function readBlogImage(name: string) {
+  if (!BLOG_FILE_RE.test(name)) return null;
+  const row = await prisma.uploadedFile.findUnique({ where: { key: `blog/${name}` }, select: { data: true, mime: true } });
+  return row ? { data: Buffer.from(row.data), type: row.mime } : null;
+}
+
 export async function deleteProof(key: string | null | undefined) {
   if (key && KEY_RE.test(key)) await prisma.uploadedFile.deleteMany({ where: { key } }).catch(() => {});
 }
