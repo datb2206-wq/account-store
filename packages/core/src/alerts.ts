@@ -510,3 +510,159 @@ export async function buildDailyReport() {
   ].join('\n');
   return text;
 }
+
+// ---------------------------------------------------------------- Báo cáo tháng (23:55 ngày cuối tháng, giờ VN) + lệnh /baocaothang
+// Số liệu tính bằng USD trong DB, hiện ra VNĐ theo tỷ giá Admin > Tiền tệ (kèm USD trong ngoặc).
+const METHOD_GROUP: Record<string, string> = {
+  BANK_TRANSFER: 'Ngân hàng',
+  USDT_TRC20: 'Crypto',
+  USDT_BEP20: 'Crypto',
+  PIX: 'PIX',
+  MOMO: 'MoMo',
+  CARD: 'Thẻ cào',
+  CUSTOM: 'Nạp thủ công',
+  MANUAL: 'Admin cộng tay',
+};
+
+// Ngày 1 của tháng (giờ VN) -> mốc UTC. offset = 0 tháng này, -1 tháng trước
+function vnMonthStart(offset = 0, now = new Date()) {
+  const vn = new Date(now.getTime() + VN_OFFSET);
+  return new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() + offset, 1) - VN_OFFSET);
+}
+
+// Hôm nay (giờ VN) là ngày cuối tháng?
+export function isLastDayOfMonthVn(now = new Date()) {
+  const tomorrow = new Date(now.getTime() + VN_OFFSET + 24 * HOUR);
+  return tomorrow.getUTCDate() === 1;
+}
+
+export async function buildMonthlyReport(offset = 0) {
+  const start = vnMonthStart(offset);
+  const end = offset === 0 ? new Date() : vnMonthStart(offset + 1);
+  const rates = await getConfig('currency.rates').catch(() => ({}) as Record<string, number>);
+  const vndRate = Number((rates as Record<string, number>).VND ?? 0);
+  const money = (usdValue: number) => (vndRate ? `${vnd(usdValue * vndRate)} (${usd(usdValue)})` : usd(usdValue));
+  const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+  const [sales, refunded, deposits, newUsers, held, bySource, top, apiBalances] = await Promise.all([
+    prisma.$queryRaw<{ orders: number; items: number; revenue: string; cost: string }[]>(Prisma.sql`
+      SELECT count(*)::int AS orders, coalesce(sum(o.quantity), 0)::int AS items,
+             coalesce(sum(o."totalAmount" - coalesce(r.refund, 0)), 0)::text AS revenue,
+             coalesce(sum(o.quantity * coalesce(o."unitCost", p."costPrice", 0)), 0)::text AS cost
+      FROM orders o JOIN products p ON p.id = o."productId"
+      LEFT JOIN (SELECT "orderId", sum(amount) AS refund FROM transactions WHERE type = 'REFUND' AND status = 'COMPLETED' AND "orderId" IS NOT NULL GROUP BY "orderId") r ON r."orderId" = o.id
+      WHERE o.status = 'COMPLETED' AND o."createdAt" >= ${start} AND o."createdAt" < ${end}`),
+    prisma.order.count({ where: { status: 'REFUNDED', createdAt: { gte: start, lt: end } } }),
+    prisma.transaction.groupBy({
+      by: ['method', 'originalCurrency'],
+      where: { type: 'DEPOSIT', status: 'COMPLETED', createdAt: { gte: start, lt: end } },
+      _sum: { amount: true, originalAmount: true },
+      _count: { _all: true },
+    }),
+    prisma.user.count({ where: { createdAt: { gte: start, lt: end } } }),
+    prisma.user.aggregate({ where: { role: 'USER', balance: { gt: 0 } }, _sum: { balance: true }, _count: { _all: true } }),
+    prisma.$queryRaw<{ supplierId: string | null; orders: number; revenue: string; cost: string }[]>(Prisma.sql`
+      SELECT o."supplierId", count(*)::int AS orders,
+             coalesce(sum(o."totalAmount" - coalesce(r.refund, 0)), 0)::text AS revenue,
+             coalesce(sum(o.quantity * coalesce(o."unitCost", p."costPrice", 0)), 0)::text AS cost
+      FROM orders o JOIN products p ON p.id = o."productId"
+      LEFT JOIN (SELECT "orderId", sum(amount) AS refund FROM transactions WHERE type = 'REFUND' AND status = 'COMPLETED' AND "orderId" IS NOT NULL GROUP BY "orderId") r ON r."orderId" = o.id
+      WHERE o.status = 'COMPLETED' AND o."createdAt" >= ${start} AND o."createdAt" < ${end}
+      GROUP BY o."supplierId" ORDER BY sum(o."totalAmount") DESC`),
+    prisma.$queryRaw<{ productId: string; items: number; revenue: string }[]>(Prisma.sql`
+      SELECT o."productId", coalesce(sum(o.quantity), 0)::int AS items, coalesce(sum(o."totalAmount"), 0)::text AS revenue
+      FROM orders o WHERE o.status = 'COMPLETED' AND o."createdAt" >= ${start} AND o."createdAt" < ${end}
+      GROUP BY o."productId" ORDER BY sum(o."totalAmount") DESC LIMIT 5`),
+    offset === 0 ? supplierBalancesVnd().catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const s = sales[0] ?? { orders: 0, items: 0, revenue: '0', cost: '0' };
+  const revenue = Number(s.revenue);
+  const cost = Number(s.cost);
+  const profit = revenue - cost;
+
+  // Nạp tiền theo nhóm phương thức
+  const dep = new Map<string, { usd: number; count: number; usdt: number; brl: number }>();
+  for (const d of deposits) {
+    const key = METHOD_GROUP[d.method] ?? d.method;
+    const row = dep.get(key) ?? { usd: 0, count: 0, usdt: 0, brl: 0 };
+    row.usd += Number(d._sum.amount ?? 0);
+    row.count += d._count._all;
+    if (d.originalCurrency === 'USDT') row.usdt += Number(d._sum.originalAmount ?? 0);
+    if (d.originalCurrency === 'BRL') row.brl += Number(d._sum.originalAmount ?? 0);
+    dep.set(key, row);
+  }
+  const depTotal = [...dep.values()].reduce((a, b) => a + b.usd, 0);
+  const depLines = [...dep.entries()]
+    .sort((a, b) => b[1].usd - a[1].usd)
+    .map(([k, v]) => {
+      const extra = [`${v.count} lần`, ...(v.usdt ? [`${v.usdt.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT`] : []), ...(v.brl ? [`R$ ${v.brl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`] : [])];
+      return `• ${k}: ${money(v.usd)} (${extra.join(' · ')})`;
+    });
+
+  // Theo nguồn hàng
+  const supplierIds = bySource.map((r) => r.supplierId).filter((x): x is string => !!x);
+  const suppliers = supplierIds.length ? await prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true, baseUrl: true } }) : [];
+  const supName = new Map(suppliers.map((sp) => [sp.id, supplierDomain(sp)]));
+  const sourceLines = bySource.map((r) => {
+    const rev = Number(r.revenue);
+    const name = r.supplierId ? (supName.get(r.supplierId) ?? 'Nguồn đã xóa') : 'Kho riêng';
+    return `• ${escapeHtml(name)}: ${money(rev)} · lãi ${money(rev - Number(r.cost))} (${r.orders} đơn)`;
+  });
+
+  // Top sản phẩm
+  const products = top.length ? await prisma.product.findMany({ where: { id: { in: top.map((t) => t.productId) } }, select: { id: true, name: true } }) : [];
+  const prodName = new Map(
+    products.map((p) => {
+      const n = (p.name ?? {}) as Record<string, string>;
+      return [p.id, n.vi ?? n.src ?? n.pt ?? n.en ?? Object.values(n)[0] ?? ''];
+    }),
+  );
+  const topLines = top.map((t, i) => `${i + 1}. ${escapeHtml(short(prodName.get(t.productId) ?? '', 40))} — ${money(Number(t.revenue))} (${t.items} TK)`);
+
+  const apiTotal = apiBalances.reduce((sum, b) => sum + (b.vnd ?? 0), 0);
+  const monthVn = new Date(start.getTime() + VN_OFFSET);
+  const label = `${String(monthVn.getUTCMonth() + 1).padStart(2, '0')}/${monthVn.getUTCFullYear()}`;
+  const pct = revenue > 0 ? ` (${((profit / revenue) * 100).toFixed(1)}%)` : '';
+
+  return [
+    `📊 <b>BÁO CÁO THÁNG ${label}</b> · ${escapeHtml(await siteName())}`,
+    ...(offset === 0 ? [`<i>Tính tới ${vnTime()}</i>`] : []),
+    '',
+    '🛒 <b>BÁN HÀNG</b>',
+    `• Số đơn: <b>${s.orders}</b> đơn · ${s.items} tài khoản`,
+    `• Doanh thu: <b>${money(revenue)}</b>`,
+    `• Giá vốn (tiền API): ${money(cost)}`,
+    `• Lợi nhuận gộp: <b>${money(profit)}</b>${pct}`,
+    `• Đơn hoàn tiền: ${refunded}`,
+    '',
+    '💳 <b>NẠP TIỀN</b>',
+    ...(depLines.length ? depLines : ['• Chưa có lượt nạp nào']),
+    `• Tổng nạp: <b>${money(depTotal)}</b>`,
+    '',
+    '👥 <b>KHÁCH HÀNG</b>',
+    `• Thành viên mới: <b>${newUsers}</b>`,
+    `• Số dư khách đang giữ: ${money(Number(held._sum.balance ?? 0))} (${held._count._all} TK, không tính admin)`,
+    '',
+    '🏷 <b>THEO NGUỒN HÀNG</b>',
+    ...(sourceLines.length ? sourceLines : ['• Chưa có đơn nào']),
+    '',
+    '🏆 <b>TOP 5 SẢN PHẨM</b>',
+    ...(topLines.length ? topLines : ['• Chưa có đơn nào']),
+    ...(offset === 0 ? ['', `🏦 Số dư API nhà cung cấp hiện tại: <b>${vnd(apiTotal)}</b>`] : []),
+  ].join('\n');
+}
+
+// Job chạy 23:55 các ngày 28–31: chỉ gửi khi đúng ngày cuối tháng
+export async function sendMonthlyReport(force = false) {
+  try {
+    if (!force && !isLastDayOfMonthVn()) return { skipped: true };
+    const s = await getTelegramSettings();
+    if (!s.enabled || !s.botToken || !s.chatId) return { skipped: true };
+    await sendTelegram(s.botToken, s.chatId, await buildMonthlyReport());
+    return { sent: true };
+  } catch (err) {
+    console.warn(`[telegram] monthly report failed: ${err instanceof Error ? err.message : err}`);
+    return { sent: false };
+  }
+}

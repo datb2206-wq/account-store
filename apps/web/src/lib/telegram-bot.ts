@@ -181,6 +181,7 @@ export const deleteWebhook = (botToken: string) => tg(botToken, 'deleteWebhook',
 export const ADMIN_COMMANDS = [
   ['menu', '🤖 Menu nút bấm'],
   ['baocao', '📊 Báo cáo hôm nay'],
+  ['baocaothang', '🗓 Báo cáo tháng này'],
   ['sodu', '💼 Số dư nguồn API'],
   ['doanhthu', '📈 Doanh thu hôm nay / tuần / tháng'],
   ['nap', '💳 Nạp tiền chờ duyệt'],

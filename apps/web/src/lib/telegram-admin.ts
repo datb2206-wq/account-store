@@ -1,7 +1,7 @@
 // Bot admin: chính bot "Thông báo Telegram" (Admin > Thông báo Telegram), bật thêm "Nhận lệnh admin".
 // Chỉ nhân viên đã liên kết Telegram (Admin > Thông báo Telegram > Kết nối Telegram của tôi) mới dùng được,
 // mỗi lệnh kiểm tra đúng quyền như trên web (lib/permissions.ts) và ghi nhật ký hoạt động.
-import { adjustBalance, buildBalanceReport, buildDailyReport, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
+import { adjustBalance, buildBalanceReport, buildDailyReport, buildMonthlyReport, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
 import { Prisma, prisma } from '@accszone/database';
 import { periodStarts, periodStats } from './admin-stats';
 import { writeAudit } from './audit';
@@ -40,6 +40,7 @@ interface Ctx {
 const HELP = `🤖 <b>Lệnh admin</b>
 /menu — menu nút bấm (tiện dùng trên điện thoại)
 /baocao — báo cáo hôm nay (đơn, doanh thu, lãi, nạp, số dư nguồn API)
+/baocaothang — báo cáo tháng này (gõ /baocaothang truoc = tháng trước)
 /doanhthu — doanh thu, lợi nhuận hôm nay / tuần / tháng
 /sodu — số dư các nguồn API + tổng + đã tiêu hôm nay
 /nap — yêu cầu nạp tiền đang chờ duyệt
@@ -235,6 +236,8 @@ async function onCommand(ctx: Ctx, text: string) {
       return sendText(ctx.token, ctx.chatId, HELP);
     case '/menu':
       return showMenu(ctx);
+    case '/baocaothang':
+      return allowed(ctx, 'dashboard.view') ? monthlyReport(ctx, /^(truoc|trước|prev|-1)$/i.test(arg) ? -1 : 0) : deny(ctx);
     case '/baocao':
       return allowed(ctx, 'dashboard.view') ? dailyReport(ctx) : deny(ctx);
     case '/doanhthu':
@@ -302,6 +305,9 @@ async function onCallback(ctx: Ctx, data: string, cbId: string) {
     case 'sd':
       await answerCallback(ctx.token, cbId, '⏳ Đang hỏi số dư các nguồn…');
       return allowed(ctx, 'suppliers.view') ? supplierBalances(ctx) : deny(ctx);
+    case 'bm':
+      await answerCallback(ctx.token, cbId, '⏳ Đang tính báo cáo tháng…');
+      return allowed(ctx, 'dashboard.view') ? monthlyReport(ctx, id === '-1' ? -1 : 0) : deny(ctx);
     case 'dt':
       await answerCallback(ctx.token, cbId);
       return allowed(ctx, 'dashboard.view') ? revenue(ctx) : deny(ctx);
@@ -327,7 +333,8 @@ async function revenue(ctx: Ctx) {
 
 const menuKb = (): Keyboard => [
   [{ text: '📊 Báo cáo hôm nay', callback_data: 'bc' }, { text: '💼 Số dư nguồn API', callback_data: 'sd' }],
-  [{ text: '📈 Doanh thu', callback_data: 'dt' }, { text: '💳 Nạp chờ duyệt', callback_data: 'np' }],
+  [{ text: '🗓 Báo cáo tháng', callback_data: 'bm' }, { text: '📈 Doanh thu', callback_data: 'dt' }],
+  [{ text: '💳 Nạp chờ duyệt', callback_data: 'np' }],
 ];
 
 function showMenu(ctx: Ctx) {
@@ -337,6 +344,11 @@ function showMenu(ctx: Ctx) {
     '🤖 <b>Menu admin</b>\nBấm nút bên dưới.\n\nTra cứu thì gõ lệnh:\n/don &lt;mã đơn&gt; · /khach &lt;email/username&gt; · /sp &lt;từ khóa&gt;\n/congtien &lt;email&gt; &lt;số USD&gt; &lt;ghi chú&gt;',
     menuKb(),
   );
+}
+
+async function monthlyReport(ctx: Ctx, offset: 0 | -1) {
+  const text = await buildMonthlyReport(offset);
+  return sendText(ctx.token, ctx.chatId, text, [[{ text: '🔄 Cập nhật', callback_data: `bm:${offset}` }, { text: '⬅️ Tháng trước', callback_data: 'bm:-1' }]]);
 }
 
 async function dailyReport(ctx: Ctx) {
