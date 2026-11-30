@@ -420,7 +420,8 @@ export async function buildBalanceReport() {
     ...(low.length ? [`⚠️ Có ${low.length} tài khoản dưới ${vnd(LOW_BALANCE_VND)}, nên nạp thêm.`] : ['✅ Tất cả tài khoản đều trên ' + vnd(LOW_BALANCE_VND) + '.']),
     ...(failed.length ? [`❗ ${failed.length} nguồn không lấy được số dư (xem dòng đỏ).`] : []),
   ].join('\n');
-  return { text, low: low.map((b) => b.id), failed: failed.length };
+  const ok = list.filter((b) => b.vnd != null && b.vnd >= LOW_BALANCE_VND).map((b) => ({ id: b.id, name: b.name, vnd: b.vnd! }));
+  return { text, low: low.map((b) => b.id), ok, failed: failed.length };
 }
 
 const BALANCE_KB: InlineKeyboard = [[{ text: '🔄 Cập nhật số dư', callback_data: 'sd' }]];
@@ -451,8 +452,14 @@ export async function watchSupplierBalances() {
     const r = await buildBalanceReport();
     const fresh: string[] = [];
     for (const id of r.low) if (await claim(`balance-low:${id}`, REPEAT_HOURS)) fresh.push(id);
-    if (!fresh.length) return { sent: false };
-    return { sent: await sendToGroup(r.text, true) };
+    // Nguồn đang báo đỏ mà nay đã nạp lại >= ngưỡng -> báo "đã nạp lại" (1 lần) rồi xóa trạng thái đỏ
+    const red = await prisma.telegramAlert.findMany({ where: { key: { in: r.ok.map((b) => `balance-low:${b.id}`) }, state: { not: null } }, select: { key: true } });
+    const redKeys = new Set(red.map((x) => x.key));
+    const recovered = r.ok.filter((b) => redKeys.has(`balance-low:${b.id}`));
+    if (recovered.length) await prisma.telegramAlert.updateMany({ where: { key: { in: recovered.map((b) => `balance-low:${b.id}`) } }, data: { state: null, sentAt: new Date() } });
+    if (!fresh.length && !recovered.length) return { sent: false };
+    const head = recovered.map((b) => `✅ <b>${escapeHtml(b.name)}</b> đã được nạp lại: <b>${vnd(b.vnd)}</b> (trên ${vnd(LOW_BALANCE_VND)})`);
+    return { sent: await sendToGroup(head.length ? `${head.join('\n')}\n\n${r.text}` : r.text, true) };
   } catch (err) {
     console.warn(`[telegram] balance watch failed: ${err instanceof Error ? err.message : err}`);
     return { sent: false };
