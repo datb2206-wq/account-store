@@ -11,7 +11,7 @@
 //   fulfill-order    theo sự kiện -> web đẩy vào ngay khi khách mua hàng RESELLER
 import { Queue, Worker, type Job } from 'bullmq';
 import { prisma } from '@accszone/database';
-import { AUTOMATION_EVERY_MS, backfillSellerEarnings, reportSystemError, reportSystemOk, runMonitor, sendDailyReport, expireStaleDeposits, fulfillResellerOrder, notifyLowBalance, processEmailCampaigns, processTranslations, releaseSellerEarnings, runDueAutomations, scanUsdtDeposits, sendShopBroadcast, supplierClient, sweepPixDeposits, sweepResellerOrders, syncSupplier, updateFxRates } from '@accszone/core';
+import { AUTOMATION_EVERY_MS, backfillSellerEarnings, reportSystemError, reportSystemOk, runMonitor, sendBalanceReport, sendDailyReport, watchSupplierBalances, expireStaleDeposits, fulfillResellerOrder, notifyLowBalance, processEmailCampaigns, processTranslations, releaseSellerEarnings, runDueAutomations, scanUsdtDeposits, sendShopBroadcast, supplierClient, sweepPixDeposits, sweepResellerOrders, syncSupplier, updateFxRates } from '@accszone/core';
 import {
   FULFILL_JOB_OPTIONS,
   fulfillJobId,
@@ -151,6 +151,12 @@ async function processJob(job: Job) {
     case JOBS.dailyReport:
       return sendDailyReport();
 
+    case JOBS.balanceReport:
+      return sendBalanceReport();
+
+    case JOBS.balanceWatch:
+      return watchSupplierBalances();
+
     case JOBS.emailCampaigns:
       return processEmailCampaigns(log('email'));
 
@@ -194,6 +200,8 @@ async function main() {
   await queue.upsertJobScheduler(JOBS.sweepPix, { every: 60_000 }, { name: JOBS.sweepPix });
   await queue.upsertJobScheduler(JOBS.monitor, { every: 5 * 60_000 }, { name: JOBS.monitor });
   await queue.upsertJobScheduler(JOBS.dailyReport, { pattern: '55 23 * * *', tz: 'Asia/Ho_Chi_Minh' }, { name: JOBS.dailyReport });
+  await queue.upsertJobScheduler(JOBS.balanceReport, { pattern: '30 8 * * *', tz: 'Asia/Ho_Chi_Minh' }, { name: JOBS.balanceReport });
+  await queue.upsertJobScheduler(JOBS.balanceWatch, { every: 30 * 60_000 }, { name: JOBS.balanceWatch });
   await queue.upsertJobScheduler(JOBS.automations, { every: AUTOMATION_EVERY_MS }, { name: JOBS.automations });
   if (FX_RATES_URL) {
     await queue.upsertJobScheduler(JOBS.updateFx, { every: FX_UPDATE_HOURS * 3600_000 }, { name: JOBS.updateFx });

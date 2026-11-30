@@ -1,7 +1,7 @@
 // Bot admin: chính bot "Thông báo Telegram" (Admin > Thông báo Telegram), bật thêm "Nhận lệnh admin".
 // Chỉ nhân viên đã liên kết Telegram (Admin > Thông báo Telegram > Kết nối Telegram của tôi) mới dùng được,
 // mỗi lệnh kiểm tra đúng quyền như trên web (lib/permissions.ts) và ghi nhật ký hoạt động.
-import { adjustBalance, buildDailyReport, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
+import { adjustBalance, buildBalanceReport, buildDailyReport, creditDeposit, DomainError, getTelegramSettings, manualRefundOrder, notifyDeposit, rejectDeposit, supplierClient, type TelegramSettings } from '@accszone/core';
 import { Prisma, prisma } from '@accszone/database';
 import { periodStarts, periodStats } from './admin-stats';
 import { writeAudit } from './audit';
@@ -345,56 +345,8 @@ async function dailyReport(ctx: Ctx) {
 }
 
 async function supplierBalances(ctx: Ctx) {
-  const suppliers = await prisma.supplier.findMany({ orderBy: { createdAt: 'asc' } });
-  if (!suppliers.length) return sendText(ctx.token, ctx.chatId, 'Chưa có nguồn API nào.');
-  // Tiền vốn đã tiêu ở từng nguồn hôm nay (đơn hoàn tất từ 0h giờ VN)
-  const spent = await prisma.order.groupBy({
-    by: ['supplierId'],
-    where: { status: 'COMPLETED', supplierId: { not: null }, createdAt: { gte: periodStarts().today } },
-    _count: { _all: true },
-    _sum: { quantity: true },
-  });
-  const costRows = await prisma.$queryRaw<{ supplierId: string; cost: string }[]>(Prisma.sql`
-    SELECT "supplierId", coalesce(sum(quantity * coalesce("unitCost", 0)), 0)::text AS cost
-    FROM orders WHERE status = 'COMPLETED' AND "supplierId" IS NOT NULL AND "createdAt" >= ${periodStarts().today}
-    GROUP BY "supplierId"`);
-  const costOf = new Map(costRows.map((r) => [r.supplierId, Number(r.cost)]));
-  const ordersOf = new Map(spent.map((r) => [r.supplierId, r._count._all]));
-  let total = 0;
-  let errors = 0;
-  const rows = await Promise.all(
-    suppliers.map(async (s) => {
-      const today = ordersOf.get(s.id) ? `\n    ↳ hôm nay: ${ordersOf.get(s.id)} đơn · tiêu ${formatUsd(costOf.get(s.id) ?? 0)}` : '';
-      if (!s.isActive) return `⚪ ${escapeHtml(s.name)}: đang tắt${today}`;
-      try {
-        const client = supplierClient(s);
-        if (!client.getBalance) return `⚪ ${escapeHtml(s.name)}: nguồn không có API số dư${today}`;
-        const value = Number(await Promise.race([client.getBalance(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('quá thời gian chờ')), 10_000))]));
-        total += value;
-        const low = value < 5 ? ' ⚠️ sắp hết' : '';
-        return `🟢 ${escapeHtml(s.name)}: <b>${formatUsd(value)}</b>${low}${today}`;
-      } catch (err) {
-        errors++;
-        return `🔴 ${escapeHtml(s.name)}: lỗi – ${escapeHtml((err instanceof Error ? err.message : String(err)).slice(0, 100))}${today}`;
-      }
-    }),
-  );
-  const time = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-  const spentTotal = [...costOf.values()].reduce((a, b) => a + b, 0);
-  return sendText(
-    ctx.token,
-    ctx.chatId,
-    [
-      '💼 <b>SỐ DƯ NGUỒN API</b>',
-      '━━━━━━━━━━━━━━━━',
-      ...rows,
-      '━━━━━━━━━━━━━━━━',
-      `💰 Tổng số dư: <b>${formatUsd(total)}</b>${errors ? ` (chưa tính ${errors} nguồn lỗi)` : ''}`,
-      `🛒 Đã tiêu hôm nay: <b>${formatUsd(spentTotal)}</b>`,
-      `🕒 ${time}`,
-    ].join('\n'),
-    [[{ text: '🔄 Cập nhật', callback_data: 'sd' }, { text: '📊 Báo cáo hôm nay', callback_data: 'bc' }]],
-  );
+  const r = await buildBalanceReport();
+  return sendText(ctx.token, ctx.chatId, r.text, [[{ text: '🔄 Cập nhật số dư', callback_data: 'sd' }, { text: '📊 Báo cáo hôm nay', callback_data: 'bc' }]]);
 }
 
 // ---------------------------------------------------------------- Nạp tiền

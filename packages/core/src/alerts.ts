@@ -5,7 +5,8 @@
 // Bảng telegram_alerts nhớ đã báo gì -> cùng 1 sự cố chỉ nhắc lại sau 6 giờ, hết sự cố báo "đã ổn định lại".
 // Không bao giờ ném lỗi ra ngoài.
 import { Prisma, prisma } from '@accszone/database';
-import { escapeHtml, getTelegramSettings, sendTelegram, siteName, usd, type TelegramSettings } from './telegram';
+import { getConfig } from './config';
+import { escapeHtml, getTelegramSettings, sendTelegram, siteName, supplierDomain, usd, type InlineKeyboard, type TelegramSettings } from './telegram';
 import { supplierClient } from './suppliers/adapters';
 
 export type TelegramAlertKind = keyof TelegramSettings['alerts'];
@@ -366,6 +367,96 @@ export function productStatusLines(r: Awaited<ReturnType<typeof productStatusSum
     `• Đang ẩn vì hết hàng (có hàng lại tự bật): <b>${r.autoHidden}</b>`,
     `• Đang ẩn do admin tắt: <b>${r.adminHidden}</b>${r.adminHiddenStock ? ` (${r.adminHiddenStock} cái nguồn vẫn còn hàng)` : ''}`,
   ];
+}
+
+// ---------------------------------------------------------------- Số dư tài khoản nguồn API (NCC), tính bằng VNĐ
+// Dưới ngưỡng -> chấm đỏ + dòng cảnh báo. Gửi nhóm lúc 08:30 mỗi ngày, và ngay khi 1 nguồn tụt dưới ngưỡng (nhắc lại sau 6 giờ).
+export const LOW_BALANCE_VND = 300_000;
+const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+
+export async function supplierBalancesVnd() {
+  const [suppliers, rates] = await Promise.all([
+    prisma.supplier.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, isActive: true, adapter: true, baseUrl: true, apiKeyEnc: true, priceRate: true, proxyEnc: true } }),
+    getConfig('currency.rates').catch(() => ({}) as Record<string, number>),
+  ]);
+  const vndRate = Number((rates as Record<string, number>).VND ?? 0);
+  return Promise.all(
+    suppliers.map(async (s) => {
+      const base = { id: s.id, name: supplierDomain(s), active: s.isActive };
+      if (!s.isActive) return { ...base, vnd: null as number | null, error: 'đang tắt' };
+      try {
+        const client = supplierClient(s);
+        if (!client.getBalance) return { ...base, vnd: null, error: 'nguồn không có API số dư' };
+        const usdValue = Number(await Promise.race([client.getBalance(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('quá thời gian chờ')), 10_000))]));
+        // Đổi về tiền gốc của nguồn: có tỷ giá tự đặt (1 đơn vị = priceRate USD) thì chia lại, không thì theo tỷ giá VND chung
+        const rate = s.priceRate != null && Number(s.priceRate) > 0 ? Number(s.priceRate) : 0;
+        const value = rate ? usdValue / rate : vndRate ? usdValue * vndRate : null;
+        if (value == null) return { ...base, vnd: null, error: 'chưa có tỷ giá VND' };
+        return { ...base, vnd: value, error: null as string | null };
+      } catch (err) {
+        return { ...base, vnd: null, error: (err instanceof Error ? err.message : String(err)).slice(0, 80) };
+      }
+    }),
+  );
+}
+
+export async function buildBalanceReport() {
+  const list = await supplierBalancesVnd();
+  const time = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const rows = list.map((b) => {
+    if (b.vnd == null) return `${b.active ? '🔴' : '⚪'} ${escapeHtml(b.name)}: ${escapeHtml(b.error ?? '')}`;
+    return `${b.vnd < LOW_BALANCE_VND ? '🔴' : '🟢'} ${escapeHtml(b.name)}: <b>${vnd(b.vnd)}</b>`;
+  });
+  const total = list.reduce((sum, b) => sum + (b.vnd ?? 0), 0);
+  const low = list.filter((b) => b.vnd != null && b.vnd < LOW_BALANCE_VND);
+  const failed = list.filter((b) => b.active && b.vnd == null);
+  const text = [
+    '💰 <b>SỐ DƯ TÀI KHOẢN API (NCC)</b>',
+    `🕒 ${time}`,
+    '',
+    ...(rows.length ? rows : ['Chưa có nguồn API nào.']),
+    '━━━━━━━━━━━━',
+    `Σ Tổng: <b>${vnd(total)}</b>`,
+    ...(low.length ? [`⚠️ Có ${low.length} tài khoản dưới ${vnd(LOW_BALANCE_VND)}, nên nạp thêm.`] : ['✅ Tất cả tài khoản đều trên ' + vnd(LOW_BALANCE_VND) + '.']),
+    ...(failed.length ? [`❗ ${failed.length} nguồn không lấy được số dư (xem dòng đỏ).`] : []),
+  ].join('\n');
+  return { text, low: low.map((b) => b.id), failed: failed.length };
+}
+
+const BALANCE_KB: InlineKeyboard = [[{ text: '🔄 Cập nhật số dư', callback_data: 'sd' }]];
+
+async function sendToGroup(text: string, withButtons: boolean) {
+  const s = await getTelegramSettings();
+  if (!s.enabled || !s.botToken || !s.chatId) return false;
+  await sendTelegram(s.botToken, s.chatId, text, withButtons && s.adminCommands ? BALANCE_KB : undefined);
+  return true;
+}
+
+// 08:30 mỗi ngày
+export async function sendBalanceReport() {
+  try {
+    const r = await buildBalanceReport();
+    return { sent: await sendToGroup(r.text, true) };
+  } catch (err) {
+    console.warn(`[telegram] balance report failed: ${err instanceof Error ? err.message : err}`);
+    return { sent: false };
+  }
+}
+
+// Mỗi 30 phút: có nguồn tụt dưới ngưỡng thì báo ngay (mỗi nguồn nhắc lại sau 6 giờ)
+export async function watchSupplierBalances() {
+  try {
+    const s = await getTelegramSettings();
+    if (!s.enabled || !s.alerts.supplierNoFunds) return { skipped: true };
+    const r = await buildBalanceReport();
+    const fresh: string[] = [];
+    for (const id of r.low) if (await claim(`balance-low:${id}`, REPEAT_HOURS)) fresh.push(id);
+    if (!fresh.length) return { sent: false };
+    return { sent: await sendToGroup(r.text, true) };
+  } catch (err) {
+    console.warn(`[telegram] balance watch failed: ${err instanceof Error ? err.message : err}`);
+    return { sent: false };
+  }
 }
 
 export async function sendDailyReport() {
