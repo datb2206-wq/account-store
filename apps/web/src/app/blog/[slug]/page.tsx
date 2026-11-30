@@ -5,13 +5,14 @@ import { cache } from 'react';
 import { prisma } from '@accszone/database';
 import { BlogContent } from '@/components/blog-content';
 import { LocalTime } from '@/components/local-time';
-import { fmt, ogLocale, seoAlternates } from '@/i18n/config';
+import { fmt, LOCALE_META, ogLocale, seoAlternates } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
+import { getSiteConfig, getSiteUrl } from '@/lib/site';
 
 const getPost = cache((slug: string) =>
   prisma.blogPost.findFirst({
     where: { slug, isPublished: true },
-    select: { id: true, slug: true, title: true, excerpt: true, content: true, coverUrl: true, views: true, createdAt: true, category: { select: { name: true, slug: true } } },
+    select: { id: true, slug: true, title: true, excerpt: true, content: true, coverUrl: true, views: true, createdAt: true, updatedAt: true, category: { select: { name: true, slug: true } } },
   }),
 );
 
@@ -29,12 +30,27 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const post = await getPost((await params).slug);
   if (!post) notFound();
-  const { d } = await getI18n();
+  const [{ d, locale }, { name: siteName }, base] = await Promise.all([getI18n(), getSiteConfig(), getSiteUrl()]);
+  // Dữ liệu có cấu trúc (schema.org BlogPosting) để Google hiểu bài viết: tiêu đề, ảnh, ngày đăng, ngôn ngữ
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.excerpt ?? undefined,
+    image: post.coverUrl ? [post.coverUrl] : undefined,
+    datePublished: post.createdAt.toISOString(),
+    dateModified: post.updatedAt.toISOString(),
+    inLanguage: LOCALE_META[locale].htmlLang,
+    mainEntityOfPage: `${base}/blog/${post.slug}`,
+    author: { '@type': 'Organization', name: siteName, url: base },
+    publisher: { '@type': 'Organization', name: siteName, url: base },
+  };
   // Đếm lượt xem (không cần chính xác tuyệt đối, lỗi cũng không chặn trang)
   await prisma.blogPost.update({ where: { id: post.id }, data: { views: { increment: 1 } }, select: { id: true } }).catch(() => null);
 
   return (
     <article className="mx-auto max-w-3xl space-y-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <Link href="/blog" className="text-sm text-zinc-500 hover:underline">{d.blog.back}</Link>
       <header className="space-y-2">
         <p className="text-xs text-zinc-400">
@@ -46,7 +62,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       </header>
       {post.coverUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- ảnh do admin dán link ngoài
-        <img src={post.coverUrl} alt="" className="w-full rounded-xl object-cover" />
+        <img src={post.coverUrl} alt={post.title} width={1200} height={630} className="w-full rounded-xl object-cover" />
       )}
       <div className="card"><BlogContent text={post.content} /></div>
     </article>

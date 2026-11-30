@@ -50,7 +50,7 @@ export default async function BlogListPage({ searchParams }: { searchParams: Pro
             <Link key={p.slug} href={`/blog/${p.slug}`} className="group overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md">
               {p.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- ảnh do admin dán link ngoài
-                <img src={p.coverUrl} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+                <img src={p.coverUrl} alt={p.title} width={1200} height={630} className="aspect-video w-full object-cover" loading="lazy" />
               ) : (
                 <div className="aspect-video w-full bg-gradient-to-br from-blue-50 to-indigo-100" />
               )}
