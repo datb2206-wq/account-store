@@ -11,7 +11,7 @@ import { getSiteAssets } from '@/lib/site-assets';
 import { buildHref } from '@/lib/url';
 import { AnnouncementBar } from './announcement-bar';
 import { ContactLink } from './contact-link';
-import { CodeIcon, ReceiptIcon, StoreIcon, WalletIcon } from './icons';
+import { BookIcon, CodeIcon, ReceiptIcon, StoreIcon, WalletIcon } from './icons';
 import { Logo } from './logo';
 import { LogoutButton } from './logout-button';
 import { CategoryBarScroller } from './shop/category-bar';
@@ -55,6 +55,15 @@ export async function SiteHeader({ user, q = '', category }: { user: CurrentUser
           <SearchForm q={q} placeholder={h.searchPlaceholder} label={h.search} className="hidden min-w-0 flex-1 md:flex" />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Blog: nổi bật, hiện cả trên điện thoại (chỉ icon + chữ ngắn) */}
+            <Link
+              href="/blog"
+              title={d.blog.subtitle}
+              className="relative inline-flex h-11 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 text-sm font-bold whitespace-nowrap text-white shadow-sm shadow-fuchsia-500/30 transition hover:from-violet-700 hover:to-fuchsia-700 lg:px-4"
+            >
+              <BookIcon size={16} /> {d.blog.title}
+              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-yellow-400 px-1.5 text-[10px] leading-4 font-extrabold text-zinc-900 uppercase shadow">New</span>
+            </Link>
             <ContactLink href={contactHref(site.resellerApiUrl) ?? '/dashboard/api'} title={h.resellerApi} className={`${action} bg-orange-600 text-white hover:bg-orange-700`}>
               <CodeIcon size={16} /> {h.resellerApi}
             </ContactLink>

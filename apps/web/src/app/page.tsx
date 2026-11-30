@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@accszone/database';
-import { BoltIcon, BoxIcon, CloseIcon, FireIcon, ShieldIcon } from '@/components/icons';
+import { BoltIcon, BookIcon, BoxIcon, CloseIcon, FireIcon, ShieldIcon } from '@/components/icons';
 import { BuyButton } from '@/components/shop/buy-button';
 import { CategoryIcon } from '@/components/shop/category-icon';
 import { Leaderboard } from '@/components/shop/leaderboard';
@@ -80,6 +80,11 @@ export default async function ShopPage({
   const q = params.q?.trim() ?? '';
   const sort: Sort = params.sort && params.sort in SORTS ? (params.sort as Sort) : 'recommended';
   const inStockOnly = params.instock === '1';
+  // Trang chủ (không lọc / tìm kiếm): hiện 3 bài blog mới nhất
+  const latestPosts =
+    q || params.category
+      ? []
+      : await prisma.blogPost.findMany({ where: { isPublished: true }, orderBy: { createdAt: 'desc' }, take: 3, select: { slug: true, title: true, coverUrl: true } });
 
   const categories = await prisma.category.findMany({
     where: { isActive: true },
@@ -341,6 +346,39 @@ export default async function ShopPage({
             </section>
           );
         })}
+
+        {latestPosts.length > 0 && (
+          <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-orange-500 p-4 shadow-sm sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3 text-white">
+              <div className="flex items-center gap-3">
+                <span className="flex size-11 items-center justify-center rounded-xl bg-white/20"><BookIcon size={22} /></span>
+                <div>
+                  <h2 className="text-xl font-extrabold tracking-tight uppercase">{d.blog.title}</h2>
+                  <p className="text-sm text-white/85">{d.blog.subtitle}</p>
+                </div>
+              </div>
+              <Link href="/blog" className="rounded-lg bg-white px-4 py-2 text-sm font-bold text-fuchsia-700 shadow hover:bg-fuchsia-50">{d.blog.all} →</Link>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-3">
+              {latestPosts.map((p) => (
+                <li key={p.slug}>
+                  <Link href={`/blog/${p.slug}`} className="group block h-full overflow-hidden rounded-xl bg-white shadow transition hover:-translate-y-0.5 hover:shadow-lg">
+                    {p.coverUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- ảnh bìa bài viết
+                      <img src={p.coverUrl} alt={p.title} width={1200} height={630} loading="lazy" className="aspect-video w-full object-cover" />
+                    ) : (
+                      <div className="aspect-video w-full bg-gradient-to-br from-violet-100 to-fuchsia-100" />
+                    )}
+                    <div className="space-y-1 p-3">
+                      <h3 className="line-clamp-2 font-bold text-zinc-900 group-hover:text-fuchsia-700">{p.title}</h3>
+                      <p className="text-xs font-semibold text-fuchsia-600">{d.blog.readMore}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {extras.leaderboard.enabled && <Leaderboard config={extras.leaderboard} d={d} />}
 
