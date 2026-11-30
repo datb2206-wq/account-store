@@ -40,7 +40,8 @@ interface Ctx {
 const HELP = `🤖 <b>Lệnh admin</b>
 /menu — menu nút bấm (tiện dùng trên điện thoại)
 /baocao — báo cáo hôm nay (đơn, doanh thu, lãi, nạp, số dư nguồn API)
-/baocaothang — báo cáo tháng này (gõ /baocaothang truoc = tháng trước)
+/baocaothang — báo cáo tháng này (tự gửi 23:55 ngày cuối tháng)
+/baocaothang 10/2026 — báo cáo 1 tháng cũ (hoặc /baocaothang truoc = tháng trước)
 /doanhthu — doanh thu, lợi nhuận hôm nay / tuần / tháng
 /sodu — số dư các nguồn API + tổng + đã tiêu hôm nay
 /nap — yêu cầu nạp tiền đang chờ duyệt
@@ -237,7 +238,12 @@ async function onCommand(ctx: Ctx, text: string) {
     case '/menu':
       return showMenu(ctx);
     case '/baocaothang':
-      return allowed(ctx, 'dashboard.view') ? monthlyReport(ctx, /^(truoc|trước|prev|-1)$/i.test(arg) ? -1 : 0) : deny(ctx);
+      if (!allowed(ctx, 'dashboard.view')) return deny(ctx);
+      {
+        const offset = monthOffset(arg);
+        if (offset === null) return sendText(ctx.token, ctx.chatId, 'Cú pháp: /baocaothang (tháng này) · /baocaothang 10/2026 · /baocaothang 10 · /baocaothang truoc');
+        return monthlyReport(ctx, offset);
+      }
     case '/baocao':
       return allowed(ctx, 'dashboard.view') ? dailyReport(ctx) : deny(ctx);
     case '/doanhthu':
@@ -307,7 +313,7 @@ async function onCallback(ctx: Ctx, data: string, cbId: string) {
       return allowed(ctx, 'suppliers.view') ? supplierBalances(ctx) : deny(ctx);
     case 'bm':
       await answerCallback(ctx.token, cbId, '⏳ Đang tính báo cáo tháng…');
-      return allowed(ctx, 'dashboard.view') ? monthlyReport(ctx, id === '-1' ? -1 : 0) : deny(ctx);
+      return allowed(ctx, 'dashboard.view') ? monthlyReport(ctx, Math.max(Math.min(Number(id) || 0, 0), -60)) : deny(ctx);
     case 'dt':
       await answerCallback(ctx.token, cbId);
       return allowed(ctx, 'dashboard.view') ? revenue(ctx) : deny(ctx);
@@ -346,9 +352,28 @@ function showMenu(ctx: Ctx) {
   );
 }
 
-async function monthlyReport(ctx: Ctx, offset: 0 | -1) {
+// "" = tháng này; "truoc" = tháng trước; "10" = tháng 10 gần nhất (năm nay, hoặc năm ngoái nếu chưa tới); "10/2026"
+function monthOffset(arg: string): number | null {
+  const a = arg.trim().toLowerCase();
+  if (!a) return 0;
+  if (/^(truoc|trước|prev|-1)$/.test(a)) return -1;
+  const m = a.match(/^(\d{1,2})(?:[/.-](\d{4}))?$/);
+  if (!m) return null;
+  const month = Number(m[1]);
+  if (month < 1 || month > 12) return null;
+  const vn = new Date(Date.now() + 7 * 3600_000);
+  const curY = vn.getUTCFullYear();
+  const curM = vn.getUTCMonth() + 1;
+  let year = m[2] ? Number(m[2]) : curY;
+  if (!m[2] && month > curM) year -= 1;
+  const offset = year * 12 + month - (curY * 12 + curM);
+  return offset > 0 || offset < -60 ? null : offset;
+}
+
+async function monthlyReport(ctx: Ctx, offset: number) {
   const text = await buildMonthlyReport(offset);
-  return sendText(ctx.token, ctx.chatId, text, [[{ text: '🔄 Cập nhật', callback_data: `bm:${offset}` }, { text: '⬅️ Tháng trước', callback_data: 'bm:-1' }]]);
+  const nav = [{ text: '⬅️ Tháng trước', callback_data: `bm:${offset - 1}` }, ...(offset < 0 ? [{ text: 'Tháng sau ➡️', callback_data: `bm:${offset + 1}` }] : [{ text: '🔄 Cập nhật', callback_data: 'bm:0' }])];
+  return sendText(ctx.token, ctx.chatId, text, [nav]);
 }
 
 async function dailyReport(ctx: Ctx) {
