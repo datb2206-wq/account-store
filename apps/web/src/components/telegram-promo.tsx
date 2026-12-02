@@ -1,14 +1,15 @@
+import Link from 'next/link';
 import type { Locale } from '@/i18n/config';
 import { getShopBotSettings } from '@/lib/telegram-bot';
 
 // Quảng bá bot khách hàng (Admin > Thông báo Telegram > Bot khách hàng): nút nổi + banner trang chủ.
 // Tự ẩn khi bot tắt hoặc chưa có username.
-export const TG_PROMO_TEXT: Record<Locale, { button: string; title: string; desc: string; open: string }> = {
-  en: { button: 'Buy via Telegram', title: 'Shop on Telegram', desc: 'Buy and get your accounts instantly, 24/7, right inside Telegram.', open: 'Open bot' },
-  id: { button: 'Beli via Telegram', title: 'Belanja di Telegram', desc: 'Beli dan terima akun secara instan, 24/7, langsung di Telegram.', open: 'Buka bot' },
-  ru: { button: 'Купить в Telegram', title: 'Покупки в Telegram', desc: 'Покупайте и мгновенно получайте аккаунты 24/7 прямо в Telegram.', open: 'Открыть бота' },
-  zh: { button: '通过 Telegram 购买', title: '在 Telegram 购物', desc: '在 Telegram 内直接购买，24/7 即时收到账户。', open: '打开机器人' },
-  pt: { button: 'Comprar pelo Telegram', title: 'Compre pelo Telegram', desc: 'Compre e receba suas contas na hora, 24/7, direto no Telegram.', open: 'Abrir bot' },
+export const TG_PROMO_TEXT: Record<Locale, { button: string; title: string; desc: string; link: string; docs: string; open: string }> = {
+  en: { button: 'Buy via Telegram', title: 'Buy fast with the Telegram bot', desc: 'Browse products, buy and receive your accounts instantly on Telegram.', link: 'Connect with your API Key on the', docs: 'API Docs', open: 'Open' },
+  id: { button: 'Beli via Telegram', title: 'Beli cepat lewat bot Telegram', desc: 'Lihat produk, beli dan terima akun secara instan di Telegram.', link: 'Hubungkan dengan API Key di halaman', docs: 'Dokumentasi API', open: 'Buka' },
+  ru: { button: 'Купить в Telegram', title: 'Быстрые покупки через Telegram-бота', desc: 'Смотрите товары, покупайте и мгновенно получайте аккаунты в Telegram.', link: 'Подключите аккаунт по API Key на странице', docs: 'Документация API', open: 'Открыть' },
+  zh: { button: '通过 Telegram 购买', title: '通过 Telegram 机器人快速购买', desc: '在 Telegram 内浏览商品、购买并即时收到账户。', link: '在以下页面用 API Key 绑定：', docs: 'API 文档', open: '打开' },
+  pt: { button: 'Comprar pelo Telegram', title: 'Compre rápido pelo bot do Telegram', desc: 'Veja os produtos, compre e receba suas contas na hora, direto no Telegram.', link: 'Vincule com sua API Key na página', docs: 'Documentação API', open: 'Abrir' },
 };
 
 export async function getShopBotLink() {
@@ -28,21 +29,24 @@ export async function TelegramBanner({ locale }: { locale: Locale }) {
   const href = await getShopBotLink();
   if (!href) return null;
   const t = TG_PROMO_TEXT[locale];
+  const name = href.replace('https://t.me/', '@');
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex flex-col gap-3 rounded-xl bg-gradient-to-r from-[#229ed9] to-[#1c7fc0] p-4 text-white shadow-sm transition hover:brightness-105 sm:flex-row sm:items-center sm:p-5"
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/20">
-        <TelegramIcon size={26} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-bold">🤖 {t.title}</span>
-        <span className="mt-0.5 block text-sm text-white/90">{t.desc}</span>
-      </span>
-      <span className="self-start rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#1c7fc0] sm:self-auto">{t.open} →</span>
-    </a>
+    <div className="flex flex-col gap-3 rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50 p-4 shadow-sm sm:flex-row sm:items-center sm:px-5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-extrabold tracking-wide text-orange-800 uppercase">🤖 {t.title}</p>
+        <p className="mt-1 text-sm text-zinc-700">
+          {t.desc} {t.link}{' '}
+          <Link href="/dashboard/api" className="font-semibold text-orange-600 hover:underline">{t.docs}</Link>.
+        </p>
+      </div>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-bold whitespace-nowrap text-white uppercase shadow-sm transition hover:bg-orange-700 sm:self-auto"
+      >
+        <TelegramIcon size={16} /> {t.open} <span className="normal-case">{name}</span> →
+      </a>
+    </div>
   );
 }
