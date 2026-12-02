@@ -31,21 +31,31 @@ export async function TelegramBanner({ locale }: { locale: Locale }) {
   const t = TG_PROMO_TEXT[locale];
   const name = href.replace('https://t.me/', '@');
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50 p-4 shadow-sm sm:flex-row sm:items-center sm:px-5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-extrabold tracking-wide text-orange-800 uppercase">🤖 {t.title}</p>
-        <p className="mt-1 text-sm text-zinc-700">
+    // Hiệu ứng: nền gradient chuyển màu, vệt sáng quét, đốm sao, nút phát sáng (tắt khi máy bật giảm chuyển động)
+    <div className="fx-gradient relative flex flex-col gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-600 p-4 text-white shadow-lg shadow-rose-500/30 sm:flex-row sm:items-center sm:px-5 sm:py-5">
+      <span className="banner-shine" aria-hidden />
+      <span className="banner-spark" style={{ left: '8%', top: '20%', animationDelay: '0s' }} aria-hidden />
+      <span className="banner-spark" style={{ left: '30%', top: '75%', animationDelay: '1.2s' }} aria-hidden />
+      <span className="banner-spark" style={{ left: '52%', top: '18%', animationDelay: '2.4s' }} aria-hidden />
+      <span className="banner-spark" style={{ left: '70%', top: '80%', animationDelay: '0.7s' }} aria-hidden />
+      <span className="banner-spark" style={{ left: '93%', top: '25%', animationDelay: '1.9s' }} aria-hidden />
+      <span className="fx-bob relative grid size-12 shrink-0 place-items-center rounded-full bg-white/20 ring-2 ring-white/40">
+        <TelegramIcon size={26} />
+      </span>
+      <div className="relative min-w-0 flex-1">
+        <p className="text-base font-extrabold tracking-wide uppercase drop-shadow sm:text-lg">🤖 {t.title}</p>
+        <p className="mt-1 text-sm text-white/95">
           {t.desc} {t.link}{' '}
-          <Link href="/dashboard/api" className="font-semibold text-orange-600 hover:underline">{t.docs}</Link>.
+          <Link href="/dashboard/api" className="font-bold text-yellow-200 underline decoration-yellow-200/60 underline-offset-2 hover:text-white">{t.docs}</Link>.
         </p>
       </div>
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-bold whitespace-nowrap text-white uppercase shadow-sm transition hover:bg-orange-700 sm:self-auto"
+        className="fx-pulse relative inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-white px-5 py-3 text-sm font-extrabold whitespace-nowrap text-rose-600 uppercase shadow-md transition hover:scale-105 hover:bg-yellow-50 sm:self-auto"
       >
-        <TelegramIcon size={16} /> {t.open} <span className="normal-case">{name}</span> →
+        <TelegramIcon size={18} /> {t.open} <span className="normal-case">{name}</span> →
       </a>
     </div>
   );

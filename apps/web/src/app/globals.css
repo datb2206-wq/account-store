@@ -96,7 +96,45 @@
   15% { opacity: 1; transform: scale(1.6) rotate(45deg); }
   30% { opacity: 0; transform: scale(0.4) rotate(90deg); }
 }
+/* Khung nổi bật: nền chuyển màu, nút phát sáng, icon nhún / đập, viền phát sáng */
+.fx-gradient {
+  background-size: 200% 200%;
+  animation: fx-gradient 6s ease-in-out infinite;
+}
+.fx-pulse { animation: fx-pulse 2s ease-in-out infinite; }
+.fx-pulse-blue { animation: fx-pulse-blue 2s ease-in-out infinite; }
+.fx-bob { animation: fx-bob 2.4s ease-in-out infinite; }
+.fx-beat { animation: fx-beat 2.2s ease-in-out infinite; }
+.fx-glow { animation: fx-glow 3s ease-in-out infinite; }
+@keyframes fx-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes fx-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7); }
+  50% { box-shadow: 0 0 0 8px rgb(255 255 255 / 0); }
+}
+@keyframes fx-pulse-blue {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(34 158 217 / 0.6); }
+  50% { box-shadow: 0 0 0 7px rgb(34 158 217 / 0); }
+}
+@keyframes fx-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(-8deg); }
+}
+@keyframes fx-beat {
+  0%, 100% { transform: scale(1); }
+  10% { transform: scale(1.15); }
+  20% { transform: scale(1); }
+  30% { transform: scale(1.1); }
+  40% { transform: scale(1); }
+}
+@keyframes fx-glow {
+  0%, 100% { box-shadow: 0 4px 14px -4px rgb(249 115 22 / 0.35); }
+  50% { box-shadow: 0 6px 28px -2px rgb(249 115 22 / 0.65); }
+}
 @media (prefers-reduced-motion: reduce) {
+  .fx-gradient, .fx-pulse, .fx-pulse-blue, .fx-bob, .fx-beat, .fx-glow { animation: none; }
   .banner-fx img, .banner-shine, .banner-spark { animation: none; }
   .banner-shine, .banner-spark { display: none; }
 }

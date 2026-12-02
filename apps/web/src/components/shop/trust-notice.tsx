@@ -46,14 +46,20 @@ export async function TrustNotice({ locale }: { locale: Locale }) {
   const tg = contactHref(site.supportTelegram);
   const tgName = site.supportTelegram.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@?/, '@');
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-orange-200">
-      <div className="flex items-start gap-3 bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-4 text-white">
-        <svg viewBox="0 0 24 24" className="mt-0.5 size-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <section className="fx-glow overflow-hidden rounded-2xl bg-white ring-2 ring-orange-400">
+      <div className="fx-gradient relative flex items-start gap-3 overflow-hidden bg-gradient-to-r from-orange-600 via-red-500 to-amber-500 px-5 py-5 text-white">
+        <span className="banner-shine" aria-hidden />
+        <span className="banner-spark" style={{ left: '12%', top: '25%', animationDelay: '0.4s' }} aria-hidden />
+        <span className="banner-spark" style={{ left: '38%', top: '80%', animationDelay: '1.6s' }} aria-hidden />
+        <span className="banner-spark" style={{ left: '61%', top: '20%', animationDelay: '2.8s' }} aria-hidden />
+        <span className="banner-spark" style={{ left: '84%', top: '70%', animationDelay: '1.0s' }} aria-hidden />
+        <span className="banner-spark" style={{ left: '95%', top: '30%', animationDelay: '2.2s' }} aria-hidden />
+        <svg viewBox="0 0 24 24" className="fx-beat relative mt-0.5 size-9 shrink-0 drop-shadow" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" strokeLinejoin="round" />
           <path d="m8.5 12 2.5 2.5 4.5-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <div>
-          <h2 className="text-base leading-snug font-extrabold tracking-wide sm:text-lg">{c.title}</h2>
+        <div className="relative">
+          <h2 className="text-lg leading-snug font-extrabold tracking-wide drop-shadow sm:text-xl">{c.title}</h2>
           <p className="mt-1 text-sm text-white/90">{c.intro}</p>
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">
             <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" strokeLinecap="round" /></svg>
@@ -87,7 +93,7 @@ export async function TrustNotice({ locale }: { locale: Locale }) {
           <p className="min-w-0 flex-1">
             <b>{c.tgLabel}:</b> {c.tgText} <b className="whitespace-nowrap text-[#1b87bb]">{tgName}</b>
           </p>
-          <span className="rounded-lg bg-[#229ED9] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white">{c.tgCta} →</span>
+          <span className="fx-pulse-blue rounded-lg bg-[#229ED9] px-4 py-2 text-sm font-bold whitespace-nowrap text-white">{c.tgCta} →</span>
         </a>
       )}
     </section>
