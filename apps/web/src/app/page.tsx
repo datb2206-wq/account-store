@@ -187,6 +187,8 @@ export default async function ShopPage({
             <span className="banner-spark" style={{ left: '27%', top: '18%', animationDelay: '2.6s' }} />
           </div>
         )}
+        {/* Bot Telegram bán hàng: ngay dưới banner cho dễ thấy, chỉ ở trang tổng */}
+        {!q && !selected && <TelegramBanner locale={locale} />}
         {/* Khung thông báo nổi bật của shop: chỉ ở trang tổng */}
         {!q && !selected && <TrustNotice locale={locale} />}
         {/* ---------- TIÊU ĐỀ + THỐNG KÊ ---------- */}
@@ -202,9 +204,6 @@ export default async function ShopPage({
           <StatCard label={t.statSold} value={formatNum(soldTotal, locale)} />
           <StatCard label={t.categories} value={formatNum(sections.length, locale)} />
         </div>
-
-        {/* Bot Telegram bán hàng: chỉ ở trang tổng */}
-        {!q && !selected && <TelegramBanner locale={locale} />}
 
         {/* ---------- SẮP XẾP + LỌC ---------- */}
         <div className="flex flex-wrap items-center justify-between gap-3">
