@@ -15,6 +15,18 @@ import { z } from 'zod';
 import { supplierFetch } from './context';
 import { SupplierTransientError, type SupplierAdapter, type SupplierCatalogItem, type SupplierOrderResult } from './generic-adapter';
 import { accountsOf, vndToUsd } from './via79-adapter';
+import { htmlToText } from './accszone-adapter';
+
+// API acckit trả mô tả dạng base64 của HTML (VD "PHA+..." = "<p>...") -> giải mã rồi lọc thẻ HTML thành chữ thường.
+// Mô tả không phải base64 thì giữ nguyên.
+export function decodeAcckitDesc(raw: string): string {
+  const s = raw.trim();
+  if (s.length >= 8 && s.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(s)) {
+    const text = Buffer.from(s, 'base64').toString('utf8');
+    if (!text.includes('�')) return htmlToText(text);
+  }
+  return s;
+}
 
 const MAX_QTY = 1000;
 const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
@@ -99,7 +111,7 @@ export const acckitAdapter: SupplierAdapter = {
         products.push({
           externalId: p.id_product,
           name: p.name.slice(0, 200),
-          description: p.desc ? p.desc.replace(/\r\n?/g, '\n').trim().slice(0, 5000) || null : null,
+          description: p.desc ? decodeAcckitDesc(p.desc).replace(/\r\n?/g, '\n').trim().slice(0, 5000) || null : null,
           cost: toUsd(p.price),
           stock: p.quantity,
           minQty: 1,
