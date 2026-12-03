@@ -10,6 +10,11 @@ export function translationWhere(tr: string): Prisma.ProductWhereInput | null {
   return null;
 }
 
+// Sản phẩm khách đang thấy (bật bán, không bị ẩn vì hết hàng) mà chưa có tên tiếng Bồ
+export function activeUntranslatedWhere(): Prisma.ProductWhereInput {
+  return { isActive: true, autoHidden: false, AND: [translationWhere('none')!] };
+}
+
 // Lọc theo nguồn hàng: 'local' = admin tự nhập, 'seller' = CTV, 'deleted' = API đã xóa kết nối, còn lại = id kết nối API
 function supplierWhere(supplier: string): Prisma.ProductWhereInput {
   if (supplier === 'local') return { source: 'LOCAL', sellerId: null };
