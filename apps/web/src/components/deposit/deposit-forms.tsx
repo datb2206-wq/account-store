@@ -8,6 +8,7 @@ import { fmt } from '@/i18n/config';
 import { translateError } from '@/i18n/errors';
 import { rich } from '@/i18n/rich';
 import { apiRequest } from '@/lib/client-api';
+import { fbTrackOnce } from '@/lib/fb-pixel';
 import { BnbLogo, PixLogo, TronLogo, UsdtLogo } from './pay-logos';
 
 export interface BankOption {
@@ -129,6 +130,8 @@ export function DepositForms({
       setError(message ? translateError(message, d) : t.createFailed);
       return;
     }
+    // Meta Pixel: khách đã tạo lệnh nạp (chọn cách trả tiền), chưa chắc đã trả
+    fbTrackOnce(res.data.deposit.id, 'AddPaymentInfo', { payment_method: tab, ...(tab === 'pix' && Number(amount) > 0 && { value: Number(amount), currency: pix?.currency ?? 'BRL' }) });
     router.push(`/dashboard/deposit/${res.data.deposit.id}`);
   }
 

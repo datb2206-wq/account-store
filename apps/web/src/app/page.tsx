@@ -24,6 +24,7 @@ import { blockedByMaintenance, getSiteConfig } from '@/lib/site';
 import { getSiteAssets } from '@/lib/site-assets';
 import { getSiteExtras } from '@/lib/site-extras';
 import { buildHref } from '@/lib/url';
+import { FbEvent } from '@/components/fb-event';
 
 const SORTS = {
   recommended: 'sortRecommended',
@@ -166,6 +167,9 @@ export default async function ShopPage({
   return (
     <div className="min-h-screen bg-page">
       <SiteHeader user={user} q={q} category={selected?.slug} />
+      {/* Meta Pixel: khách xem 1 danh mục sản phẩm / tìm kiếm */}
+      {selected && <FbEvent eventKey={`cat:${selected.id}`} event="ViewContent" params={{ content_type: 'product_group', content_ids: [selected.id], content_name: selected.name }} />}
+      {q && <FbEvent eventKey={`q:${q}`} event="Search" params={{ search_string: q }} />}
 
       <main className="site-container space-y-6 py-6 sm:py-8">
         {/* Banner (Admin > Giao diện): chỉ ở trang tổng, không hiện khi đang tìm kiếm / xem 1 danh mục */}

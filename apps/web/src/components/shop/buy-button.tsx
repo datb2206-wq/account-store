@@ -11,7 +11,7 @@ import { Money } from '@/components/money';
 import { formatUsdRef } from '@/lib/format';
 import { translateError } from '@/i18n/errors';
 import { rich } from '@/i18n/rich';
-import { fbTrackOnce } from '@/lib/fb-pixel';
+import { fbTrack, fbTrackOnce } from '@/lib/fb-pixel';
 
 const TRIGGER = 'btn-buy min-w-24 shadow-sm';
 
@@ -113,6 +113,15 @@ export function BuyButton({ product, balance }: { product: ShopProduct; balance:
     setCouponInput('');
     setCouponError(null);
     dialogRef.current?.showModal();
+    // Meta Pixel: khách mở form mua = bắt đầu thanh toán
+    fbTrack('InitiateCheckout', {
+      value: Number(product.price) * product.minQty,
+      currency: 'USD',
+      content_ids: [product.id],
+      content_name: product.name,
+      content_type: 'product',
+      num_items: product.minQty,
+    });
   }
 
   function close() {
