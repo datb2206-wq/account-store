@@ -13,7 +13,7 @@ import { translateError } from '@/i18n/errors';
 import { rich } from '@/i18n/rich';
 import { fbTrack, fbTrackOnce } from '@/lib/fb-pixel';
 
-const TRIGGER = 'btn-buy min-w-24 shadow-sm';
+const TRIGGER = 'btn-buy buy-fx min-w-24 shadow-sm';
 
 export interface ShopProduct {
   id: string;
@@ -50,7 +50,9 @@ interface AppliedCoupon {
   qty: number;
 }
 
-export function BuyButton({ product, balance }: { product: ShopProduct; balance: string | null }) {
+// highlight: sản phẩm 📌 Nổi bật / HOT -> nút có vệt sáng lướt qua định kỳ
+export function BuyButton({ product, balance, highlight = false }: { product: ShopProduct; balance: string | null; highlight?: boolean }) {
+  const trigger = highlight ? `${TRIGGER} buy-fx-hot` : TRIGGER;
   const router = useRouter();
   const { locale, d, fx } = useI18n();
   const t = d.buy;
@@ -89,7 +91,7 @@ export function BuyButton({ product, balance }: { product: ShopProduct; balance:
     return <button className="btn-primary min-w-24 bg-zinc-200 px-3 whitespace-nowrap text-zinc-500 hover:bg-zinc-200" disabled>{t.soldOut}</button>;
   }
   if (balance === null) {
-    return <Link href="/login?next=/" className={TRIGGER}><CartIcon size={15} /> {t.buy}</Link>;
+    return <Link href="/login?next=/" className={trigger}><CartIcon size={15} className="shrink-0" /> {t.buy}</Link>;
   }
 
   // Hiển thị tạm phía client — số tiền thật do server tính bằng Decimal
@@ -175,7 +177,7 @@ export function BuyButton({ product, balance }: { product: ShopProduct; balance:
 
   return (
     <>
-      <button type="button" onClick={open} className={TRIGGER}><CartIcon size={15} /> {t.buy}</button>
+      <button type="button" onClick={open} className={trigger}><CartIcon size={15} className="shrink-0" /> {t.buy}</button>
 
       <dialog
         ref={dialogRef}

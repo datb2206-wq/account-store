@@ -133,7 +133,46 @@
   0%, 100% { box-shadow: 0 4px 14px -4px rgb(249 115 22 / 0.35); }
   50% { box-shadow: 0 6px 28px -2px rgb(249 115 22 / 0.65); }
 }
+/* Nút Comprar: rê chuột / chạm -> sáng lên, nhích to, vệt sáng lướt qua 1 lần.
+   buy-fx-hot (sản phẩm Nổi bật / HOT): vệt sáng tự lướt qua mỗi 4 giây. */
+.buy-fx {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.buy-fx::after {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px -60%;
+  width: 45%;
+  background: linear-gradient(105deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  opacity: 0;
+}
+.buy-fx:hover,
+.buy-fx:focus-visible {
+  transform: scale(1.05);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 16px -4px rgb(234 88 12 / 0.55);
+}
+.buy-fx:active { transform: scale(0.97); }
+.buy-fx:hover::after,
+.buy-fx:focus-visible::after { animation: buy-shine-once 0.6s ease-out; }
+.buy-fx-hot::after { animation: buy-shine 0.9s ease-out 1.5s infinite; animation-duration: 4s; }
+@keyframes buy-shine-once {
+  0% { left: -60%; opacity: 1; }
+  100% { left: 120%; opacity: 1; }
+}
+@keyframes buy-shine {
+  0% { left: -60%; opacity: 1; }
+  22% { left: 120%; opacity: 1; }
+  100% { left: 120%; opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .buy-fx, .buy-fx::after { animation: none !important; transition: none; }
+  .buy-fx:hover { transform: none; }
   .fx-gradient, .fx-pulse, .fx-pulse-blue, .fx-bob, .fx-beat, .fx-glow { animation: none; }
   .banner-fx img, .banner-shine, .banner-spark { animation: none; }
   .banner-shine, .banner-spark { display: none; }

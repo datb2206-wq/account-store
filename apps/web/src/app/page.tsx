@@ -346,6 +346,7 @@ export default async function ShopPage({
                       </div>
                       <div className="flex justify-end">
                         <BuyButton
+                          highlight={p.isFeatured || hot.has(p.id)}
                           balance={user ? user.balance.toString() : null}
                           product={{ id: p.id, name, description, price: p.price.toString(), stock, minQty: p.minQty, maxQty: p.maxQty }}
                         />
