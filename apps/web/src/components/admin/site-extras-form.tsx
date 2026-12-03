@@ -129,7 +129,8 @@ export function SiteExtrasForm({ initial, siteUrl }: { initial: SiteExtras; site
       </Panel>
 
       <Panel title="Nút liên hệ nổi (góc trái màn hình)">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Số WhatsApp" hint="Kèm mã quốc gia, chỉ chữ số. VD Brasil: 5511999998888. Để trống = ẩn."><input className="input" inputMode="numeric" value={f.widgets.whatsapp ?? ''} onChange={(e) => set('widgets', { whatsapp: e.target.value.replace(/\D/g, '') })} /></Field>
           <Field label="Số Zalo" hint="VD 0912345678. Để trống = ẩn."><input className="input" inputMode="numeric" value={f.widgets.zalo} onChange={(e) => set('widgets', { zalo: e.target.value.replace(/\s/g, '') })} /></Field>
           <Field label="Facebook Messenger" hint="Username trang, VD myshop (facebook.com/myshop)."><input className="input" value={f.widgets.messenger} onChange={(e) => set('widgets', { messenger: e.target.value.trim() })} /></Field>
           <Field label="Hotline" hint="Bấm để gọi trên điện thoại."><input className="input" inputMode="tel" value={f.widgets.hotline} onChange={(e) => set('widgets', { hotline: e.target.value.replace(/[\s.-]/g, '') })} /></Field>

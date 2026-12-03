@@ -10,7 +10,7 @@ export const SITE_EXTRAS_DEFAULTS: SiteExtras = {
   popup: { enabled: false, title: '', body: '', buttonText: '', buttonUrl: '', frequency: 'session' },
   pages: Object.fromEntries(CONTENT_PAGES.map((p) => [p, { title: '', body: '' }])) as SiteExtras['pages'],
   tracking: { gaId: '', fbPixelId: '', bodyHtml: '' },
-  widgets: { zalo: '', messenger: '', hotline: '' },
+  widgets: { zalo: '', messenger: '', hotline: '', whatsapp: '' },
   catalog: { hideSoldOut: true, soldOutLast: true, featuredRow: true, featuredLimit: 10 },
   leaderboard: { enabled: false, period: 'month', size: 10 },
 };

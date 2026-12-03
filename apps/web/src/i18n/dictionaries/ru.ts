@@ -568,6 +568,7 @@ export const ru: Dictionary = {
     periodMonth: 'В этом месяце',
     periodAll: 'За всё время',
     ordersCount: 'Заказов: {n}',
+    whatsapp: 'Написать в WhatsApp',
     zalo: 'Написать в Zalo',
     messenger: 'Написать в Messenger',
     hotline: 'Позвонить',

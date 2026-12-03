@@ -572,6 +572,7 @@ export const pt: Dictionary = {
     periodMonth: 'Este mês',
     periodAll: 'Desde sempre',
     ordersCount: '{n} pedidos',
+    whatsapp: 'Conversar no WhatsApp',
     zalo: 'Conversar no Zalo',
     messenger: 'Conversar no Messenger',
     hotline: 'Ligar para a central',

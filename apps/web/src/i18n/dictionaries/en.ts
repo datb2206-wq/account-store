@@ -573,6 +573,7 @@ export const en = {
     periodMonth: 'This month',
     periodAll: 'All time',
     ordersCount: '{n} orders',
+    whatsapp: 'Chat on WhatsApp',
     zalo: 'Chat on Zalo',
     messenger: 'Chat on Messenger',
     hotline: 'Call hotline',

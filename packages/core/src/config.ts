@@ -269,6 +269,8 @@ export const CONFIG_SCHEMAS = {
       zalo: z.string().trim().regex(/^(\d{8,15})?$/, 'Số Zalo chỉ gồm 8–15 chữ số'),
       messenger: z.string().trim().regex(/^([A-Za-z0-9.]{3,80})?$/, 'Username trang Facebook (phần sau facebook.com/)'),
       hotline: z.string().trim().regex(/^(\+?\d{6,15})?$/, 'Số điện thoại 6–15 chữ số'),
+      // WhatsApp: số kèm mã quốc gia, chỉ chữ số (VD Brasil 5511999998888). Cấu hình cũ chưa có -> để trống.
+      whatsapp: z.string().trim().regex(/^(\d{8,15})?$/, 'Số WhatsApp chỉ gồm 8–15 chữ số, kèm mã quốc gia (VD 5511999998888)').default(''),
     }),
     // Sắp xếp trang chủ: hàng hết đẩy xuống cuối danh mục, hàng "Nổi bật" (sản phẩm ghim) ở đầu trang
     catalog: z.object({

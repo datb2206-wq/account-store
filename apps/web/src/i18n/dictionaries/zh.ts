@@ -568,6 +568,7 @@ export const zh: Dictionary = {
     periodMonth: '本月',
     periodAll: '全部时间',
     ordersCount: '{n} 个订单',
+    whatsapp: 'WhatsApp 联系',
     zalo: 'Zalo 联系',
     messenger: 'Messenger 联系',
     hotline: '拨打热线',

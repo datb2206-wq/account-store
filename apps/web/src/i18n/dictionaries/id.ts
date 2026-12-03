@@ -568,6 +568,7 @@ export const id: Dictionary = {
     periodMonth: 'Bulan ini',
     periodAll: 'Sepanjang waktu',
     ordersCount: '{n} pesanan',
+    whatsapp: 'Chat via WhatsApp',
     zalo: 'Chat via Zalo',
     messenger: 'Chat via Messenger',
     hotline: 'Telepon hotline',
