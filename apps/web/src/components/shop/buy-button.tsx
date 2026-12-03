@@ -11,6 +11,7 @@ import { Money } from '@/components/money';
 import { formatUsdRef } from '@/lib/format';
 import { translateError } from '@/i18n/errors';
 import { rich } from '@/i18n/rich';
+import { fbTrackOnce } from '@/lib/fb-pixel';
 
 const TRIGGER = 'btn-buy min-w-24 shadow-sm';
 
@@ -149,6 +150,17 @@ export function BuyButton({ product, balance }: { product: ShopProduct; balance:
       return;
     }
     setResult(res.data);
+    // Meta Pixel: đã trừ tiền (giao xong hoặc đang chờ nhà cung cấp) = 1 đơn mua. Giá trị theo USD (đơn vị số dư).
+    if (res.data.order.status === 'COMPLETED' || res.data.order.status === 'PENDING') {
+      fbTrackOnce(res.data.order.code, 'Purchase', {
+        value: Number(res.data.order.totalAmount),
+        currency: 'USD',
+        content_ids: [product.id],
+        content_name: product.name,
+        content_type: 'product',
+        num_items: res.data.order.quantity,
+      });
+    }
     router.refresh(); // cập nhật số dư trên header + số hàng còn lại
   }
 

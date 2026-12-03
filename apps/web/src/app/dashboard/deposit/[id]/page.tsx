@@ -7,6 +7,7 @@ import { AutoRefresh } from '@/components/auto-refresh';
 import { Badge } from '@/components/badge';
 import { BlogContent } from '@/components/blog-content';
 import { CopyButton } from '@/components/copy-button';
+import { FbTrackOnce } from '@/components/fb-track-once';
 import { DepositClaim } from '@/components/deposit/deposit-claim';
 import { BnbLogo, PixLogo, TronLogo, UsdtLogo } from '@/components/deposit/pay-logos';
 import { PixCopyButton, PixCountdown } from '@/components/deposit/pix-countdown';
@@ -86,6 +87,17 @@ export default async function DepositDetailPage({ params }: { params: Promise<{ 
           {t.status === 'PENDING' && t.expiresAt && !t.txHash && !t.claimedAt ? <> · {rich(tr.expires, { date: <LocalTime value={t.expiresAt} /> })}</> : ''}</p>
       </div>
 
+      {/* Meta Pixel: nạp tiền thành công (chỉ giao dịch xong trong 2 ngày gần đây, tránh gửi cho đơn nạp cũ) */}
+      {t.status === 'COMPLETED' && Date.now() - t.updatedAt.getTime() < 2 * 24 * 3600_000 && (
+        <FbTrackOnce
+          eventKey={t.id}
+          event="Deposit"
+          custom
+          params={t.originalAmount && t.originalCurrency
+            ? { value: Number(t.originalAmount), currency: t.originalCurrency, method: t.method }
+            : { value: Number(t.amount), currency: 'USD', method: t.method }}
+        />
+      )}
       {t.status === 'COMPLETED' && (
         <div className="card space-y-1 border-emerald-200 bg-emerald-50">
           <p className="font-semibold text-emerald-800">{rich(tr.credited, { amount: t.method === 'PIX' && t.originalAmount && t.originalCurrency ? <span translate="no">{formatOriginal(t.originalAmount, t.originalCurrency)}</span> : <LocalMoney value={t.amount} fx={fx} locale={locale} /> })}</p>
