@@ -29,8 +29,9 @@ export const POST = userRoute(async (req, _ctx, user) => {
   return NextResponse.json({ url: `https://t.me/${username}?start=${code}` });
 });
 
-// Ngắt kết nối Telegram khỏi tài khoản đang đăng nhập
-export const DELETE = userRoute(async (_req, _ctx, user) => {
-  await prisma.user.update({ where: { id: user.id }, data: { telegramId: null, telegramName: null } });
+// Ngắt kết nối Telegram khỏi tài khoản đang đăng nhập; ?extra=1 = chỉ gỡ các Telegram phụ của bot admin
+export const DELETE = userRoute(async (req, _ctx, user) => {
+  const extraOnly = req.nextUrl.searchParams.get('extra') === '1';
+  await prisma.user.update({ where: { id: user.id }, data: extraOnly ? { adminTelegramIds: [] } : { telegramId: null, telegramName: null } });
   return NextResponse.json({ ok: true });
 });

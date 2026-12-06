@@ -17,7 +17,7 @@ export default async function TelegramPage() {
   const [settings, shop, me, recipients, last, log] = await Promise.all([
     getTelegramSettings(),
     getShopBotSettings(),
-    prisma.user.findUnique({ where: { id: user.id }, select: { telegramName: true, telegramId: true } }),
+    prisma.user.findUnique({ where: { id: user.id }, select: { telegramName: true, telegramId: true, adminTelegramIds: true } }),
     prisma.user.count({ where: { telegramId: { not: null }, status: { not: 'BANNED' } } }),
     superAdmin ? lastShopBroadcast() : null,
     readBotLog('shop'),
@@ -32,9 +32,9 @@ export default async function TelegramPage() {
 
       <Panel title="Kết nối Telegram của tôi (bot admin)" bodyClassName="space-y-3 p-5">
         <p className="text-sm text-zinc-500">
-          Gắn Telegram của bạn vào tài khoản admin này để ra lệnh cho bot admin. Cần bật &quot;Nhận lệnh admin&quot; và lưu ở trên trước. Mỗi nhân viên tự kết nối bằng tài khoản của mình.
+          Gắn Telegram của bạn vào tài khoản admin này để ra lệnh cho bot admin. Cần bật &quot;Nhận lệnh admin&quot; và lưu ở trên trước. Muốn người khác (VD người cùng quản lý) bấm nút trong nhóm bằng chính tài khoản này: bấm &quot;Tạo link cho người khác&quot; rồi gửi link cho họ.
         </p>
-        <TelegramLinkButton bot="admin" linkedName={me?.telegramId ? (me.telegramName ?? me.telegramId) : null} />
+        <TelegramLinkButton bot="admin" linkedName={me?.telegramId ? (me.telegramName ?? me.telegramId) : null} extraCount={me?.adminTelegramIds.length ?? 0} />
       </Panel>
 
       <ShopBotForm initial={{ enabled: shop.enabled, botUsername: shop.botUsername, supportUrl: shop.supportUrl }} hasToken={!!shop.botToken} />

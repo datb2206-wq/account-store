@@ -37,6 +37,8 @@ interface Ctx {
   staff: Staff;
 }
 
+const MAX_EXTRA = 5; // số Telegram phụ tối đa trên 1 tài khoản nhân viên
+
 const HELP = `🤖 <b>Lệnh admin</b>
 /menu — menu nút bấm (tiện dùng trên điện thoại)
 /baocao — báo cáo hôm nay (đơn, doanh thu, lãi, nạp, số dư nguồn API)
@@ -62,25 +64,40 @@ export async function handleAdminUpdate(update: TgUpdate, settings: TelegramSett
   // Liên kết: /start <mã> (mã tạo ở trang admin, hết hạn sau 10 phút). "/start reply" = mở chat để trả lời bảo hành
   if (chat.type === 'private' && text.startsWith('/start ') && text !== '/start reply') {
     const userId = await consumeLinkCode(text.slice(7).trim());
-    const user = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, status: true } }) : null;
+    const user = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, status: true, telegramId: true, adminTelegramIds: true } }) : null;
     if (!user || user.status === 'BANNED' || !STAFF_ROLES.includes(user.role)) {
       await sendText(token, chat.id, '⚠️ Link đã hết hạn hoặc không hợp lệ. Mở lại Admin → Thông báo Telegram → "Kết nối Telegram của tôi".');
       return;
     }
     const telegramId = String(from.id);
+    // Tài khoản đã gắn Telegram khác -> thêm làm Telegram phụ (không đè Telegram chính), tối đa MAX_EXTRA người
+    const asExtra = !!user.telegramId && user.telegramId !== telegramId;
+    if (asExtra && !user.adminTelegramIds.includes(telegramId) && user.adminTelegramIds.length >= MAX_EXTRA) {
+      await sendText(token, chat.id, `⚠️ Tài khoản này đã có ${MAX_EXTRA} Telegram phụ. Gỡ bớt ở Admin → Thông báo Telegram rồi thử lại.`);
+      return;
+    }
+    // 1 Telegram chỉ thuộc 1 tài khoản nhân viên: gỡ khỏi danh sách phụ của tài khoản khác
+    const others = await prisma.user.findMany({ where: { adminTelegramIds: { has: telegramId }, NOT: { id: user.id } }, select: { id: true, adminTelegramIds: true } });
     await prisma.$transaction([
-      prisma.user.updateMany({ where: { telegramId, NOT: { id: user.id } }, data: { telegramId: null, telegramName: null } }),
-      prisma.user.update({ where: { id: user.id }, data: { telegramId, telegramName: displayName(from) || null } }),
+      ...others.map((o) => prisma.user.update({ where: { id: o.id }, data: { adminTelegramIds: o.adminTelegramIds.filter((x) => x !== telegramId) } })),
+      ...(asExtra
+        ? [prisma.user.update({ where: { id: user.id }, data: { adminTelegramIds: [...new Set([...user.adminTelegramIds, telegramId])] } })]
+        : [
+            prisma.user.updateMany({ where: { telegramId, NOT: { id: user.id } }, data: { telegramId: null, telegramName: null } }),
+            prisma.user.update({ where: { id: user.id }, data: { telegramId, telegramName: displayName(from) || null, adminTelegramIds: user.adminTelegramIds.filter((x) => x !== telegramId) } }),
+          ]),
     ]);
-    await writeAudit({ actorId: user.id, action: 'telegram.link', entity: 'User', entityId: user.id, after: { telegramId, name: displayName(from) }, ip: AUDIT_IP });
+    await writeAudit({ actorId: user.id, action: 'telegram.link', entity: 'User', entityId: user.id, after: { telegramId, name: displayName(from), extra: asExtra }, ip: AUDIT_IP });
     await sendText(token, chat.id, `✅ Đã kết nối Telegram với <b>${escapeHtml(user.email)}</b>.\n\n${HELP}`);
     return;
   }
 
-  const staff = await prisma.user.findUnique({
-    where: { telegramId: String(from.id) },
-    select: { id: true, email: true, role: true, status: true, adminRole: { select: { permissions: true } } },
-  });
+  // Telegram chính hoặc Telegram phụ của 1 tài khoản nhân viên (ưu tiên Telegram chính)
+  const fromId = String(from.id);
+  const staffSelect = { id: true, email: true, role: true, status: true, adminRole: { select: { permissions: true } } } as const;
+  const staff =
+    (await prisma.user.findUnique({ where: { telegramId: fromId }, select: staffSelect }).then((u) => (u && STAFF_ROLES.includes(u.role) ? u : null))) ??
+    (await prisma.user.findFirst({ where: { adminTelegramIds: { has: fromId }, role: { in: [...STAFF_ROLES] } }, select: staffSelect }));
   if (!staff || staff.status === 'BANNED' || !STAFF_ROLES.includes(staff.role)) {
     // Người lạ: không trả lời trong nhóm; chat riêng thì hướng dẫn
     if (cb) await answerCallback(token, cb.id, 'Bạn chưa kết nối Telegram với tài khoản admin.');

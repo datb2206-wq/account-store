@@ -7,11 +7,31 @@ import { FormAlert } from './form-field';
 import { Panel } from './ui';
 
 // Nút tạo link kết nối Telegram (mã 1 lần, 10 phút) rồi mở Telegram
-export function TelegramLinkButton({ bot, linkedName, labels }: { bot: 'shop' | 'admin'; linkedName: string | null; labels?: { connect: string; reconnect: string; disconnect: string; linked: string } }) {
+// Bot admin: đã kết nối thì có thêm "Link cho người khác" (gắn Telegram phụ, VD người cùng quản lý) và gỡ các Telegram phụ
+export function TelegramLinkButton({ bot, linkedName, labels, extraCount = 0 }: { bot: 'shop' | 'admin'; linkedName: string | null; labels?: { connect: string; reconnect: string; disconnect: string; linked: string }; extraCount?: number }) {
   const router = useRouter();
   const l = labels ?? { connect: '🔗 Kết nối Telegram của tôi', reconnect: '🔗 Kết nối lại', disconnect: 'Ngắt kết nối', linked: 'Đã kết nối:' };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  async function shareLink() {
+    setPending(true);
+    setError(null);
+    const res = await apiRequest<{ url: string }>(`/api/telegram/link?bot=${bot}`, 'POST');
+    setPending(false);
+    if (!res.ok) return setError(res.data.error ?? 'Không tạo được link');
+    setShareUrl(res.data.url);
+    navigator.clipboard?.writeText(res.data.url).catch(() => {});
+  }
+
+  async function removeExtras() {
+    if (!confirm('Gỡ tất cả Telegram phụ khỏi tài khoản này?')) return;
+    setPending(true);
+    await apiRequest('/api/telegram/link?extra=1', 'DELETE');
+    setPending(false);
+    router.refresh();
+  }
 
   async function connect() {
     setPending(true);
@@ -42,6 +62,23 @@ export function TelegramLinkButton({ bot, linkedName, labels }: { bot: 'shop' | 
         <button type="button" className="btn-primary" disabled={pending} onClick={connect}>{linkedName ? l.reconnect : l.connect}</button>
         {linkedName && <button type="button" className="btn-ghost border border-zinc-200" disabled={pending} onClick={disconnect}>{l.disconnect}</button>}
       </div>
+      {bot === 'admin' && linkedName && (
+        <div className="space-y-2 border-t border-zinc-100 pt-3">
+          <p className="text-sm text-zinc-600">
+            Telegram phụ (dùng bot admin bằng tài khoản này): <b>{extraCount}</b>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-ghost border border-zinc-200" disabled={pending} onClick={shareLink}>➕ Tạo link cho người khác</button>
+            {extraCount > 0 && <button type="button" className="btn-ghost border border-zinc-200" disabled={pending} onClick={removeExtras}>Gỡ Telegram phụ</button>}
+          </div>
+          {shareUrl && (
+            <p className="text-sm text-zinc-600">
+              Đã chép link, gửi cho người đó mở bằng Telegram của họ rồi bấm Start (dùng 1 lần, hết hạn sau 10 phút):{' '}
+              <code className="break-all select-all">{shareUrl}</code>
+            </p>
+          )}
+        </div>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
