@@ -104,6 +104,7 @@ export const CONFIG_SCHEMAS = {
         systemError: z.boolean().default(true), // worker / job định kỳ bị dừng, lỗi
         supplierIssue: z.boolean().default(true), // nguồn API lỗi / lâu không đồng bộ
         adminLogin: z.boolean().default(true),
+        ipBlock: z.boolean().default(true), // tự khóa IP (dò mật khẩu, sai API key, spam)
         lowStock: z.boolean().default(true), // sản phẩm kho riêng sắp hết
         bankUnmatched: z.boolean().default(true), // tiền vào ngân hàng chưa cộng cho khách
         duplicateCredit: z.boolean().default(true), // 1 mã giao dịch cộng tiền từ 2 lần

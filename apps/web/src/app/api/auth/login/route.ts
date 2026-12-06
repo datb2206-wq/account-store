@@ -8,8 +8,8 @@ import { GATE_COOKIE, passedGate } from '@/lib/admin-gate';
 import { writeAudit } from '@/lib/audit';
 import { createSession, setAuthCookies } from '@/lib/auth';
 import { getClientIp, jsonError, readJson, tooManyRequests } from '@/lib/http';
-import { blockedIpResponse, recordFailedLogin } from '@/lib/ip-block';
-import { rateLimit, resetRateLimit } from '@/lib/rate-limit';
+import { blockedIpResponse, clearFailedLogins, recordFailedLogin } from '@/lib/ip-block';
+import { rateLimit } from '@/lib/rate-limit';
 import { CAPTCHA_ERROR, captchaActive, getSecurity, verifyCaptcha } from '@/lib/security';
 import { claimSession } from '@/lib/session-guard';
 import { fieldErrors, loginSchema } from '@/lib/validation';
@@ -37,10 +37,8 @@ export async function POST(req: NextRequest) {
   }
   const { email, password } = parsed.data;
 
-  const emailKey = `login:email:${email.toLowerCase()}`;
-  // Sai mật khẩu quá N lần vào 1 tài khoản -> tạm khóa đăng nhập tài khoản đó 15 phút (N: Admin > Bảo mật)
-  const emailLimit = await rateLimit(emailKey, security.loginFailAccountLimit, 15 * 60);
-  if (!emailLimit.ok) return tooManyRequests(emailLimit.retryAfter);
+  // KHÔNG khóa theo tài khoản: kẻ gian nhập sai cố ý sẽ khóa được tài khoản admin / khách.
+  // Dò mật khẩu bị chặn theo IP (recordFailedLogin: 5 / 7 / 9 lần -> 30 phút / 60 phút / vĩnh viễn).
 
   // Có @ = email, không có = tên đăng nhập (VD tài khoản tạo qua bot Telegram: tg_123456)
   const user = await prisma.user.findFirst({
@@ -50,8 +48,7 @@ export async function POST(req: NextRequest) {
   const valid = await bcrypt.compare(password, user?.passwordHash ?? (await getDummyHash()));
   const userAgent = req.headers.get('user-agent');
   if (!user || !valid) {
-    // Chỉ ghi khi email có thật: sai mật khẩu nhiều lần là dấu hiệu bị dò mật khẩu
-    // Sai quá nhiều lần từ cùng 1 IP (kể cả dò email không tồn tại) -> tự chặn IP
+    // Sai nhiều lần từ cùng 1 IP (kể cả dò email không tồn tại) -> tự chặn IP theo bậc. Nhật ký chỉ ghi khi email có thật.
     await recordFailedLogin(ip).catch((err) => console.error('auto block ip failed', err));
     if (user) await writeAudit({ actorId: user.id, action: 'auth.login_failed', entity: 'User', entityId: user.id, after: { userAgent }, ip }).catch(() => null);
     return jsonError(401, 'Invalid email or password');
@@ -66,7 +63,7 @@ export async function POST(req: NextRequest) {
 
   await Promise.all([
     prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), lastLoginIp: ip } }),
-    resetRateLimit(emailKey),
+    clearFailedLogins(ip),
     writeAudit({ actorId: user.id, action: 'auth.login', entity: 'User', entityId: user.id, after: { userAgent }, ip }).catch(() => null),
   ]);
 

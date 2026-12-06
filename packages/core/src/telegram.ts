@@ -20,7 +20,7 @@ export const TELEGRAM_DEFAULTS: TelegramSettings = {
   events: { order: true, deposit: true, refund: true, lowBalance: true },
   lowBalanceUsd: 5,
   adminCommands: false,
-  alerts: { adminAction: true, supplierNoFunds: true, newUser: true, systemError: true, supplierIssue: true, adminLogin: true, lowStock: true, bankUnmatched: true, duplicateCredit: true, dailyReport: true },
+  alerts: { adminAction: true, supplierNoFunds: true, newUser: true, systemError: true, supplierIssue: true, adminLogin: true, ipBlock: true, lowStock: true, bankUnmatched: true, duplicateCredit: true, dailyReport: true },
   lowStockQty: 5,
   templates: {
     order: '🛒 <b>{username}</b> vừa mua <b>{amount}</b> × {product}\n💵 {pay} · Mã đơn <code>{code}</code>\n📦 {source}\n🕒 {time}',

@@ -35,7 +35,7 @@ export default async function AdminUsersPage({
     role,
     status,
     adminRoleId: adminRole,
-    OR: q ? [{ email: { contains: q, mode: 'insensitive' } }, { username: { contains: q, mode: 'insensitive' } }, { id: q }] : undefined,
+    OR: q ? [{ email: { contains: q, mode: 'insensitive' } }, { username: { contains: q, mode: 'insensitive' } }, { id: q }, { registerIp: q }, { lastLoginIp: q }] : undefined,
   };
 
   const [total, users, allUsers, balances, staff, banned] = await Promise.all([

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { jsonError } from '@/lib/http';
+import { getClientIp, jsonError } from '@/lib/http';
+import { blockedIpResponse, countAbuse } from '@/lib/ip-block';
 import { getOrderForUser } from '@/lib/purchase';
 
 // Ô CSV: bọc ngoặc kép khi cần; ô bắt đầu bằng = + - @ bị Excel hiểu là công thức -> thêm ' phía trước
@@ -13,6 +14,11 @@ function csvCell(value: string) {
 // (tách các trường theo dấu "|", VD user|pass|cookie -> 3 cột; có BOM để Excel đọc đúng UTF-8).
 // ?view=1: mở file .txt ngay trong trình duyệt thay vì tải về (link file trong Lịch sử mua hàng)
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
+  const ip = getClientIp(req);
+  const blocked = await blockedIpResponse(ip);
+  if (blocked) return blocked;
+  // Spam tải đơn hàng (quá 30 lần / 10 phút từ 1 IP) -> khóa IP 24 giờ
+  if (await countAbuse('download', ip, 30, 600, 'Spam tải đơn hàng (quá 30 lần / 10 phút)').catch(() => false)) return jsonError(403, 'Access from your IP address has been blocked');
   const user = await getCurrentUser();
   if (!user) return jsonError(401, 'Unauthorized');
 

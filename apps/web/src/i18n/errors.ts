@@ -16,6 +16,7 @@ const PATTERNS: Array<[RegExp, ErrorKey]> = [
   [/^Password is too long$/, 'passwordLong'],
   [/^Password is required$/, 'passwordRequired'],
   [/^3–20 characters: letters, numbers, underscore$/, 'usernameFormat'],
+  [/^This username is not allowed$/, 'usernameNotAllowed'],
   [/^This email is already registered$/, 'emailTaken'],
   [/^This username is already registered$/, 'usernameTaken'],
   [/^Too many attempts\. Try again in (\d+) minute\(s\)\.$/, 'tooManyAttempts'],

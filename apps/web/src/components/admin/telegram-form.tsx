@@ -20,6 +20,7 @@ const ALERT_LABELS: Record<AlertKind, [string, string]> = {
   supplierNoFunds: ['⚠️ Nguồn API hết tiền', 'Khách mua mà nguồn không đủ số dư để giao hàng'],
   newUser: ['👤 Thành viên mới đăng ký', 'Tên tài khoản và IP'],
   adminLogin: ['🔐 Admin đăng nhập', 'IP, thiết bị; đánh dấu "IP MỚI" nếu IP lạ'],
+  ipBlock: ['🛡 Tự khóa IP', 'Đăng nhập sai 5/7/9 lần (khóa 30 phút / 60 phút / vĩnh viễn), sai API key, spam; 💎 tin riêng nếu là khách đã nạp tiền'],
   systemError: ['🔴 Web có lỗi nghiêm trọng', 'Worker / công việc tự động (quét nạp USDT, đồng bộ…) bị dừng hoặc lỗi'],
   supplierIssue: ['🟠 Nguồn API có vấn đề', 'Nguồn trả lỗi hoặc quá 30 phút không đồng bộ'],
   lowStock: ['🟡 Kho riêng sắp hết hàng', 'Theo ngưỡng bên dưới'],
@@ -28,7 +29,7 @@ const ALERT_LABELS: Record<AlertKind, [string, string]> = {
   dailyReport: ['📊 Báo cáo cuối ngày 23:55', 'Đơn, doanh thu, lợi nhuận, tổng nạp, thành viên mới, số dư nguồn API'],
 };
 const ALERT_GROUPS: [string, AlertKind[]][] = [
-  ['Báo ngay khi có sự việc', ['adminAction', 'supplierNoFunds', 'newUser', 'adminLogin', 'dailyReport']],
+  ['Báo ngay khi có sự việc', ['adminAction', 'supplierNoFunds', 'newUser', 'adminLogin', 'ipBlock', 'dailyReport']],
   ['Bot tự kiểm tra mỗi 5 phút', ['systemError', 'supplierIssue', 'lowStock', 'bankUnmatched', 'duplicateCredit']],
 ];
 

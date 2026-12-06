@@ -619,6 +619,7 @@ export const ru: Dictionary = {
     passwordLong: 'Пароль слишком длинный',
     passwordRequired: 'Введите пароль',
     passwordMismatch: 'Пароли не совпадают',
+    usernameNotAllowed: 'Это имя пользователя недоступно. Выберите другое.',
     usernameFormat: '3–20 символов: латинские буквы, цифры, подчёркивание',
     emailTaken: 'Этот email уже зарегистрирован',
     usernameTaken: 'Это имя пользователя уже занято',

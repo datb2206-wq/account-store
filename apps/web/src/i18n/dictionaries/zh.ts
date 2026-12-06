@@ -619,6 +619,7 @@ export const zh: Dictionary = {
     passwordLong: '密码过长',
     passwordRequired: '请输入密码',
     passwordMismatch: '两次输入的密码不一致',
+    usernameNotAllowed: '该用户名不可用，请换一个。',
     usernameFormat: '3–20 个字符：字母、数字、下划线',
     emailTaken: '该邮箱已被注册',
     usernameTaken: '该用户名已被注册',

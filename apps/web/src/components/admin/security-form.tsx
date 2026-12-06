@@ -64,13 +64,18 @@ export function SecurityForm({ initial, hasSecret }: { initial: SecuritySettings
 
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Panel title="Chống dò mật khẩu (brute force)" bodyClassName="space-y-4 p-5">
-          <NumberRow label="Khóa IP nếu đăng nhập sai quá" unit="lần / 15 phút" hint="Khuyến nghị ≤ 5. Áp dụng cho mọi email đăng nhập từ cùng 1 IP." value={f.loginFailIpLimit} onChange={(n) => set({ loginFailIpLimit: n })} />
-          <NumberRow label="Thời gian khóa IP" unit="giờ" hint="IP bị khóa không đăng nhập, đăng ký, mua hay nạp được. Gỡ tay ở trang Block IP." value={f.autoBlockHours} onChange={(n) => set({ autoBlockHours: n })} />
-          <NumberRow label="Tạm khóa đăng nhập tài khoản nếu sai quá" unit="lần / 15 phút" hint="Khuyến nghị ≤ 10. Chống dò mật khẩu 1 tài khoản từ nhiều IP khác nhau." value={f.loginFailAccountLimit} onChange={(n) => set({ loginFailAccountLimit: n })} />
+          {/* Ngưỡng cố định trong lib/ip-block.ts (LOGIN_FAIL_TIERS) */}
+          <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-600">
+            <li>Đăng nhập sai từ cùng 1 IP (đếm trong 24 giờ): <b>5 lần</b> khóa IP 30 phút, <b>7 lần</b> khóa 60 phút, <b>9 lần</b> khóa <b>vĩnh viễn</b>.</li>
+            <li>Đăng nhập đúng thì xóa bộ đếm. IPv6 khóa cả dải /64.</li>
+            <li>Không khóa theo tài khoản: kẻ gian nhập sai cố ý cũng không khóa được tài khoản admin hay khách.</li>
+            <li>Sai API key 20 lần / giờ, tạo hóa đơn nạp tiền quá 10 lần / giờ, tải đơn hàng quá 30 lần / 10 phút: khóa IP 24 giờ.</li>
+            <li>Mỗi lần khóa đều báo nhóm Telegram (bật/tắt ở Thông báo Telegram → 🛡 Tự khóa IP). Gỡ tay ở trang Block IP.</li>
+          </ul>
         </Panel>
 
         <Panel title="Kiểm soát truy cập" bodyClassName="space-y-4 p-5">
-          <NumberRow label="Số tài khoản đăng ký tối đa của 1 IP" unit="tài khoản" hint="0 = không giới hạn. Chỉ tính các tài khoản đăng ký sau khi bật tính năng này." value={f.maxAccountsPerIp} onChange={(n) => set({ maxAccountsPerIp: n })} />
+          <NumberRow label="Số tài khoản đăng ký tối đa của 1 IP" unit="tài khoản" hint="Khuyến nghị 2. 0 = không giới hạn. Tài khoản tạo qua bot Telegram không tính." value={f.maxAccountsPerIp} onChange={(n) => set({ maxAccountsPerIp: n })} />
           <Toggle label="Admin / nhân viên chỉ đăng nhập 1 thiết bị" hint="Đăng nhập ở thiết bị mới thì thiết bị cũ bị đăng xuất ngay. Khuyến nghị bật." checked={f.singleSessionStaff} onChange={(v) => set({ singleSessionStaff: v })} />
           <Toggle label="Khách chỉ đăng nhập 1 thiết bị" hint="Chống chia sẻ tài khoản. Khách dùng điện thoại + máy tính sẽ bị đăng xuất qua lại." checked={f.singleSessionUser} onChange={(v) => set({ singleSessionUser: v })} />
         </Panel>

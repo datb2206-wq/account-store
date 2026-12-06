@@ -4,6 +4,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { decrypt, encrypt } from '@accszone/core';
 import { prisma } from '@accszone/database';
+import { getClientIp } from './http';
+import { blockedIpResponse, countAbuse } from './ip-block';
 import { rateLimit } from './rate-limit';
 import { getSiteConfig } from './site';
 
@@ -49,10 +51,16 @@ export type ApiUser = NonNullable<Awaited<ReturnType<typeof userByApiKey>>>;
 
 // Xác thực request API: key hợp lệ, tài khoản không bị khóa, không bảo trì, giới hạn 120 request/phút mỗi key
 export async function authApi(req: NextRequest): Promise<{ user: ApiUser } | { res: NextResponse }> {
+  const ip = getClientIp(req);
+  if (await blockedIpResponse(ip)) return { res: apiFail(403, 'Access from your IP address has been blocked') };
   const key = apiKeyFromRequest(req);
   if (!key) return { res: apiFail(401, 'Missing API key (header X-API-Key)') };
   const user = await userByApiKey(key);
-  if (!user) return { res: apiFail(401, 'Invalid API key') };
+  if (!user) {
+    // Dò API key: sai 20 lần / giờ từ 1 IP -> khóa IP 24 giờ
+    await countAbuse('apikey', ip, 20, 3600, 'Sai API key 20 lần trong 1 giờ').catch(() => null);
+    return { res: apiFail(401, 'Invalid API key') };
+  }
   if (user.status !== 'ACTIVE') return { res: apiFail(403, 'Account suspended') };
   if (user.role === 'USER' && (await getSiteConfig()).maintenance) return { res: apiFail(503, 'Store under maintenance') };
   const limit = await rateLimit(`api:v1:${user.id}`, 120, 60).catch(() => ({ ok: true as const, retryAfter: 0 }));

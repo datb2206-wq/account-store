@@ -619,6 +619,7 @@ export const id: Dictionary = {
     passwordLong: 'Kata sandi terlalu panjang',
     passwordRequired: 'Kata sandi wajib diisi',
     passwordMismatch: 'Kata sandi tidak cocok',
+    usernameNotAllowed: 'Nama pengguna ini tidak diizinkan. Silakan pilih yang lain.',
     usernameFormat: '3–20 karakter: huruf, angka, garis bawah',
     emailTaken: 'Email ini sudah terdaftar',
     usernameTaken: 'Nama pengguna ini sudah terdaftar',

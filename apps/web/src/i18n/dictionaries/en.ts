@@ -624,6 +624,7 @@ export const en = {
     passwordLong: 'Password is too long',
     passwordRequired: 'Password is required',
     passwordMismatch: 'Passwords do not match',
+    usernameNotAllowed: 'This username is not allowed. Please choose another one.',
     usernameFormat: '3–20 characters: letters, numbers, underscore',
     emailTaken: 'This email is already registered',
     usernameTaken: 'This username is already registered',

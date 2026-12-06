@@ -8,7 +8,7 @@ export const SECURITY_DEFAULTS: SecuritySettings = {
   loginFailIpLimit: 5,
   autoBlockHours: 24,
   loginFailAccountLimit: 10,
-  maxAccountsPerIp: 0,
+  maxAccountsPerIp: 2,
   singleSessionStaff: false,
   singleSessionUser: false,
   captcha: { enabled: false, siteKey: '', secretKey: '', onLogin: true, onRegister: true },

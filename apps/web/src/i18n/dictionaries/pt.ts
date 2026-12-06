@@ -623,6 +623,7 @@ export const pt: Dictionary = {
     passwordLong: 'A senha é muito longa',
     passwordRequired: 'A senha é obrigatória',
     passwordMismatch: 'As senhas não coincidem',
+    usernameNotAllowed: 'Este nome de usuário não é permitido. Escolha outro.',
     usernameFormat: '3–20 caracteres: letras, números e sublinhado',
     emailTaken: 'Este e-mail já está cadastrado',
     usernameTaken: 'Este nome de usuário já está cadastrado',
