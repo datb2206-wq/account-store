@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AdminGatePanel } from '@/components/admin/admin-gate-panel';
 import { SecurityForm } from '@/components/admin/security-form';
-import { SecurityMonitor } from '@/components/admin/security-monitor';
 import { PageHeader } from '@/components/admin/ui';
 import { requireStaff } from '@/lib/auth';
 import { GATE_PATH, getGateToken } from '@/lib/admin-gate';
@@ -27,7 +26,7 @@ export default async function SecurityPage() {
         <Link href="/admin/block-ip" className="btn-ghost border border-zinc-200">Danh sách IP bị chặn</Link>
       </PageHeader>
       {user.role === 'SUPER_ADMIN' && <AdminGatePanel url={gateUrl} />}
-      <SecurityMonitor />
+      <p className="text-sm text-zinc-500">Xem IP bị khoá, tài khoản đáng ngờ, xuất Excel ở trang <Link href="/admin/security-report" className="text-indigo-600 hover:underline">Bảo mật</Link>.</p>
       <SecurityForm initial={safe} hasSecret={!!settings.captcha.secretKey} />
     </div>
   );

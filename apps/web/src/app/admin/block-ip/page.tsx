@@ -1,30 +1,41 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { prisma } from '@accszone/database';
-import { ActionButton, QuickForm } from '@/components/admin/quick-form';
+import { BlockIpTable } from '@/components/admin/block-ip-table';
+import { QuickForm } from '@/components/admin/quick-form';
 import { FilterBar, PageHeader, Panel } from '@/components/admin/ui';
-import { LocalTime } from '@/components/local-time';
 import { Pagination } from '@/components/pagination';
 import { requireStaff } from '@/lib/auth';
-import { getSecurity } from '@/lib/security';
 import { buildHref } from '@/lib/url';
 
 export const metadata: Metadata = { title: 'Block IP' };
 
-const PAGE_SIZE = 30;
+const SIZES = [10, 30, 50, 100];
+const PERIODS: Record<string, string> = { '': 'Tất cả', today: 'Hôm nay', week: '7 ngày qua', month: '30 ngày qua' };
 
-export default async function BlockIpPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+// Mốc thời gian theo giờ Việt Nam: đầu ngày hôm nay / 7 ngày / 30 ngày trước
+function since(period: string) {
+  if (period === 'today') {
+    const vn = new Date(Date.now() + 7 * 3_600_000);
+    return new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - 7 * 3_600_000);
+  }
+  if (period === 'week') return new Date(Date.now() - 7 * 86_400_000);
+  if (period === 'month') return new Date(Date.now() - 30 * 86_400_000);
+  return undefined;
+}
+
+export default async function BlockIpPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; period?: string; size?: string }> }) {
   await requireStaff();
   const sp = await searchParams;
   const q = sp.q?.trim() || undefined;
   const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
-  const where = q ? { ip: { contains: q } } : {};
+  const period = sp.period && sp.period in PERIODS ? sp.period : '';
+  const PAGE_SIZE = SIZES.find((n) => String(n) === sp.size) ?? 30;
+  const from = since(period);
+  const where = { ...(q && { ip: { contains: q } }), ...(from && { createdAt: { gte: from } }) };
   const [total, rows] = await Promise.all([
     prisma.blockedIp.count({ where }),
     prisma.blockedIp.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
   ]);
-  const now = new Date();
-  const security = await getSecurity();
 
   return (
     <div className="space-y-5">
@@ -42,43 +53,25 @@ export default async function BlockIpPage({ searchParams }: { searchParams: Prom
           ]}
         />
         <p className="mt-3 text-xs text-zinc-400">
-          IP bị chặn không đăng nhập, đăng ký, mua hàng hay tạo lệnh nạp được. Hệ thống tự chặn {security.autoBlockHours} giờ IP đăng nhập sai {security.loginFailIpLimit} lần trong 15 phút (đổi ở <a href="/admin/security" className="text-indigo-600 hover:underline">Cài đặt bảo mật</a>).
+          IP bị chặn không đăng nhập, đăng ký, mua hàng, tạo lệnh nạp, tải đơn hay gọi API được. Hệ thống tự chặn khi đăng nhập sai 5 / 7 / 9 lần (30 phút / 60 phút / vĩnh viễn), sai API key, spam nạp hoặc spam tải đơn. Xem báo cáo ở trang <a href="/admin/security-report" className="text-indigo-600 hover:underline">Bảo mật</a>.
         </p>
       </Panel>
 
       <Panel title="Danh sách IP bị chặn">
         <div className="space-y-4">
-          <FilterBar resetHref="/admin/block-ip" active={!!q}>
+          <FilterBar resetHref="/admin/block-ip" active={!!q || !!period || PAGE_SIZE !== 30}>
             <input name="q" defaultValue={q} placeholder="Tìm IP" className="input w-56" />
+            <select name="period" defaultValue={period} className="input w-40">
+              {Object.entries(PERIODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <select name="size" defaultValue={String(PAGE_SIZE)} className="input w-32">
+              {SIZES.map((n) => <option key={n} value={n}>Hiện {n} dòng</option>)}
+            </select>
           </FilterBar>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead><tr><th>Địa chỉ IP</th><th>Lần sai</th><th>Trạng thái</th><th>Lý do</th><th>Chặn lúc</th><th>Hết hạn</th><th /></tr></thead>
-              <tbody>
-                {rows.length === 0 && <tr><td colSpan={7} className="py-10 text-center text-zinc-400">Chưa có IP nào bị chặn</td></tr>}
-                {rows.map((r) => {
-                  const active = !r.expiresAt || r.expiresAt > now;
-                  return (
-                    <tr key={r.id} className="odd:bg-zinc-50/60">
-                      <td className="font-mono">
-                        <Link href={buildHref('/admin/activity', { ip: r.ip })} className="hover:text-indigo-600" title="Xem nhật ký của IP này">{r.ip}</Link>
-                      </td>
-                      <td><span className="rounded bg-sky-500 px-1.5 py-0.5 text-xs font-semibold text-white">{r.attempts}</span></td>
-                      <td>
-                        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${active ? 'bg-red-500 text-white' : 'bg-zinc-100 text-zinc-500'}`}>{active ? 'Banned' : 'Đã hết hạn'}</span>
-                        {!r.createdById && <span className="ml-1 text-[11px] text-zinc-400">tự động</span>}
-                      </td>
-                      <td className="max-w-sm text-sm">{r.reason}</td>
-                      <td className="text-xs whitespace-nowrap text-zinc-500"><LocalTime value={r.createdAt} /></td>
-                      <td className="text-xs whitespace-nowrap text-zinc-500">{r.expiresAt ? <LocalTime value={r.expiresAt} /> : 'Vĩnh viễn'}</td>
-                      <td className="text-right"><ActionButton url={`/api/admin/blocked-ips/${r.id}`} confirmText={`Gỡ chặn ${r.ip}?`} label="Gỡ chặn" /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Pagination page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} hrefFor={(p) => buildHref('/admin/block-ip', { q, page: p > 1 ? p : undefined })} />
+          <BlockIpTable
+            rows={rows.map((r) => ({ id: r.id, ip: r.ip, attempts: r.attempts, reason: r.reason, createdAt: r.createdAt.toISOString(), expiresAt: r.expiresAt?.toISOString() ?? null, auto: !r.createdById }))}
+          />
+          <Pagination page={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} hrefFor={(p) => buildHref('/admin/block-ip', { q, period: period || undefined, size: PAGE_SIZE !== 30 ? PAGE_SIZE : undefined, page: p > 1 ? p : undefined })} />
         </div>
       </Panel>
     </div>

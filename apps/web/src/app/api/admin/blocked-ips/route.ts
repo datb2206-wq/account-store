@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '@accszone/database';
 import { adminRoute, badRequest, parseBody } from '@/lib/admin-route';
 import { writeAudit } from '@/lib/audit';
@@ -19,7 +20,8 @@ export const GET = adminRoute(async () => {
   }
   const date = now.toISOString().slice(0, 10);
   const NL = String.fromCharCode(13, 10);
-  return new NextResponse(String.fromCharCode(0xfeff) + lines.join(NL) + NL, {
+  return new NextResponse(String.fromCharCode(0xfeff) + lines.join(NL) + NL, {
+
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="ip-bi-chan-${date}.csv"`, 'Cache-Control': 'no-store' },
   });
 });
@@ -37,4 +39,15 @@ export const POST = adminRoute(async (req, _ctx, user) => {
   await clearIpBlockCache(ip);
   await writeAudit({ actorId: user.id, action: 'ip.block', entity: 'BlockedIp', entityId: row.id, after: row, ip: myIp });
   return NextResponse.json({ blocked: row }, { status: 201 });
+});
+
+// Gỡ chặn nhiều IP một lần (trang Block IP: tích chọn rồi bấm "Xóa IP đã chọn")
+const bulkSchema = z.object({ ids: z.array(z.string().min(1).max(40)).min(1).max(500) });
+export const DELETE = adminRoute(async (req, _ctx, user) => {
+  const { ids } = await parseBody(req, bulkSchema);
+  const rows = await prisma.blockedIp.findMany({ where: { id: { in: ids } } });
+  await prisma.blockedIp.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  await Promise.all(rows.map((r) => clearIpBlockCache(r.ip)));
+  await writeAudit({ actorId: user.id, action: 'ip.unblock', entity: 'BlockedIp', before: { count: rows.length, ips: rows.map((r) => r.ip) }, ip: getClientIp(req) });
+  return NextResponse.json({ ok: true, removed: rows.length });
 });

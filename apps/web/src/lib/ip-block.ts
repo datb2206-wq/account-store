@@ -178,8 +178,10 @@ async function alertBlocked(ip: string, key: string, reason: string, minutes: nu
   );
 }
 
-const idsKey = (key: string) => `loginfail24ids:${key}`;
-const uaKey = (key: string) => `loginfail24ua:${key}`;
+export const FAIL_PREFIX = 'loginfail24:';
+export const idsKey = (key: string) => `loginfail24ids:${key}`;
+export const uaKey = (key: string) => `loginfail24ua:${key}`;
+export const lastKey = (key: string) => `loginfail24last:${key}`;
 
 /** Gọi khi đăng nhập sai mật khẩu. Trả về true nếu IP vừa bị tự động chặn. */
 export async function recordFailedLogin(ip: string, info: { identifier?: string; userAgent?: string | null } = {}) {
@@ -189,6 +191,7 @@ export async function recordFailedLogin(ip: string, info: { identifier?: string;
   const m = getRedis().multi().incr(k).expire(k, FAIL_WINDOW_SEC, 'NX');
   if (info.identifier) m.sadd(idsKey(key), info.identifier.slice(0, 80)).expire(idsKey(key), FAIL_WINDOW_SEC);
   if (info.userAgent) m.set(uaKey(key), info.userAgent.slice(0, 300), 'EX', FAIL_WINDOW_SEC);
+  m.set(lastKey(key), String(Date.now()), 'EX', FAIL_WINDOW_SEC);
   const res = await m.exec();
   const n = Number(res?.[0]?.[1] ?? 0);
   const tier = LOGIN_FAIL_TIERS.find(([at]) => n === at) ?? (n > LOGIN_FAIL_TIERS.at(-1)![0] ? LOGIN_FAIL_TIERS.at(-1) : undefined);
@@ -202,7 +205,7 @@ export async function recordFailedLogin(ip: string, info: { identifier?: string;
 export async function clearFailedLogins(ip: string) {
   if (!ip || ip === 'unknown') return;
   const key = ipBlockKey(ip);
-  await getRedis().del(`loginfail24:${key}`, idsKey(key), uaKey(key)).catch(() => null);
+  await getRedis().del(`loginfail24:${key}`, idsKey(key), uaKey(key), lastKey(key)).catch(() => null);
 }
 
 /**

@@ -52,6 +52,7 @@ function buildMenu({ pendingDeposits, stuckOrders }: Pick<ShellProps, 'pendingDe
     {
       title: 'Bảo mật',
       items: [
+        { label: 'Bảo mật', href: '/admin/security-report', icon: ShieldIcon },
         { label: 'Block IP', href: '/admin/block-ip', icon: CloseIcon },
         { label: 'Cài đặt bảo mật', href: '/admin/security', icon: ShieldIcon },
       ],
