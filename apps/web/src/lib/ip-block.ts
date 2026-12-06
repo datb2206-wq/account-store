@@ -2,7 +2,7 @@
 //
 // Tự chặn:
 //  - Đăng nhập sai (đếm trong 24 giờ, cùng IP): 5 lần -> khóa 30 phút, 7 lần -> 60 phút, 9 lần -> VĨNH VIỄN
-//  - Sai API key 20 lần / giờ, spam tạo hóa đơn nạp tiền, spam tải đơn hàng -> khóa 24 giờ
+//  - Sai API key 20 lần / giờ, spam tạo hóa đơn nạp tiền, spam tải đơn hàng -> khóa VĨNH VIỄN
 // Mỗi lần khóa báo nhóm Telegram admin; IP thuộc khách đã từng nạp tiền thì báo thêm tin riêng 💎 để admin xem gỡ.
 // IPv6: khóa cả dải /64 (1 nhà mạng cấp cho khách nguyên dải, khách đổi địa chỉ trong dải là né được nếu chỉ khóa 1 địa chỉ).
 import { escapeHtml, sendAlert, usd } from '@accszone/core';
@@ -136,7 +136,7 @@ export async function clearFailedLogins(ip: string) {
 }
 
 /**
- * Đếm hành vi xấu theo IP (sai API key, spam hóa đơn, spam tải đơn): vượt `limit` lần trong `windowSec` -> khóa 24 giờ.
+ * Đếm hành vi xấu theo IP (sai API key, spam hóa đơn, spam tải đơn): vượt `limit` lần trong `windowSec` -> khóa vĩnh viễn.
  * Trả về true nếu vừa chặn.
  */
 export async function countAbuse(kind: string, ip: string, limit: number, windowSec: number, reason: string) {
@@ -145,6 +145,6 @@ export async function countAbuse(kind: string, ip: string, limit: number, window
   const r = await rateLimit(key, limit - 1, windowSec).catch(() => ({ ok: true as const }));
   if (r.ok) return false;
   await resetRateLimit(key).catch(() => null);
-  await autoBlockIp(ip, reason, 24 * 60, limit);
+  await autoBlockIp(ip, reason, null, limit);
   return true;
 }

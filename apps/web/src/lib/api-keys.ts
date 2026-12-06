@@ -57,7 +57,7 @@ export async function authApi(req: NextRequest): Promise<{ user: ApiUser } | { r
   if (!key) return { res: apiFail(401, 'Missing API key (header X-API-Key)') };
   const user = await userByApiKey(key);
   if (!user) {
-    // Dò API key: sai 20 lần / giờ từ 1 IP -> khóa IP 24 giờ
+    // Dò API key: sai 20 lần / giờ từ 1 IP -> khóa IP vĩnh viễn
     await countAbuse('apikey', ip, 20, 3600, 'Sai API key 20 lần trong 1 giờ').catch(() => null);
     return { res: apiFail(401, 'Invalid API key') };
   }

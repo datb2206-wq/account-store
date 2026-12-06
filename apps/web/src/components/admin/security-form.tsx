@@ -69,7 +69,7 @@ export function SecurityForm({ initial, hasSecret }: { initial: SecuritySettings
             <li>Đăng nhập sai từ cùng 1 IP (đếm trong 24 giờ): <b>5 lần</b> khóa IP 30 phút, <b>7 lần</b> khóa 60 phút, <b>9 lần</b> khóa <b>vĩnh viễn</b>.</li>
             <li>Đăng nhập đúng thì xóa bộ đếm. IPv6 khóa cả dải /64.</li>
             <li>Không khóa theo tài khoản: kẻ gian nhập sai cố ý cũng không khóa được tài khoản admin hay khách.</li>
-            <li>Sai API key 20 lần / giờ, tạo hóa đơn nạp tiền quá 10 lần / giờ, tải đơn hàng quá 30 lần / 10 phút: khóa IP 24 giờ.</li>
+            <li>Sai API key 20 lần / giờ, tạo hóa đơn nạp tiền quá 10 lần / giờ, tải đơn hàng quá 30 lần / 10 phút: khóa IP <b>vĩnh viễn</b>.</li>
             <li>Mỗi lần khóa đều báo nhóm Telegram (bật/tắt ở Thông báo Telegram → 🛡 Tự khóa IP). Gỡ tay ở trang Block IP.</li>
           </ul>
         </Panel>

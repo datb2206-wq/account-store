@@ -19,8 +19,8 @@ export const POST = userRoute(async (req, _ctx, user) => {
   if (blocked) return blocked;
   const limit = await rateLimit(`deposit:card:${user.id}`, 10, 60 * 60);
   if (!limit.ok) {
-    // Spam tạo hóa đơn nạp tiền (quá 10 lần / giờ) -> khóa IP 24 giờ
-    await autoBlockIp(getClientIp(req), 'Spam tạo hóa đơn nạp tiền (quá 10 lần / giờ)', 24 * 60).catch(() => null);
+    // Spam tạo hóa đơn nạp tiền (quá 10 lần / giờ) -> khóa IP vĩnh viễn
+    await autoBlockIp(getClientIp(req), 'Spam tạo hóa đơn nạp tiền (quá 10 lần / giờ)', null).catch(() => null);
     return tooManyRequests(limit.retryAfter);
   }
   const input = await parseBody(req, schema, 'Please check the highlighted fields');

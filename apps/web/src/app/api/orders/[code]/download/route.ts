@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
   const ip = getClientIp(req);
   const blocked = await blockedIpResponse(ip);
   if (blocked) return blocked;
-  // Spam tải đơn hàng (quá 30 lần / 10 phút từ 1 IP) -> khóa IP 24 giờ
+  // Spam tải đơn hàng (quá 30 lần / 10 phút từ 1 IP) -> khóa IP vĩnh viễn
   if (await countAbuse('download', ip, 30, 600, 'Spam tải đơn hàng (quá 30 lần / 10 phút)').catch(() => false)) return jsonError(403, 'Access from your IP address has been blocked');
   const user = await getCurrentUser();
   if (!user) return jsonError(401, 'Unauthorized');
