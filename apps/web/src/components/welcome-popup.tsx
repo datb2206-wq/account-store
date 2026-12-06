@@ -11,7 +11,10 @@ export function markWelcome(name: string) {
   try {
     sessionStorage.setItem(KEY, name);
   } catch {}
+  // Layout gốc không tải lại khi chuyển trang trong web -> báo trực tiếp cho popup đang chạy
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: name }));
 }
+const EVENT = 'az-welcome';
 
 // Ngôi sao lấp lánh quanh popup: [left %, top %, cỡ px, độ trễ s, màu]
 const SPARKS: [number, number, number, number, string][] = [
@@ -39,13 +42,26 @@ export function WelcomePopup({ siteName }: { siteName: string }) {
   const [name, setName] = useState<string | null>(null);
 
   useEffect(() => {
+    const take = () => {
+      try {
+        sessionStorage.removeItem(KEY);
+      } catch {}
+    };
+    // Trường hợp trang được tải lại hẳn sau khi đăng ký
     try {
       const v = sessionStorage.getItem(KEY);
       if (v !== null) {
-        sessionStorage.removeItem(KEY);
+        take();
         setName(v);
       }
     } catch {}
+    // Trường hợp chuyển trang bình thường (không tải lại)
+    const onWelcome = (e: Event) => {
+      take();
+      setName(String((e as CustomEvent).detail ?? ''));
+    };
+    window.addEventListener(EVENT, onWelcome);
+    return () => window.removeEventListener(EVENT, onWelcome);
   }, []);
 
   if (name === null) return null;
