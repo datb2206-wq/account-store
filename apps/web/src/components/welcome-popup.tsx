@@ -80,7 +80,7 @@ export function WelcomePopup({ siteName }: { siteName: string }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="welcome-pop relative w-full max-w-md rounded-2xl bg-white px-6 pt-8 pb-6 text-center shadow-2xl ring-4 ring-amber-200/60"
+        className="welcome-pop relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white px-5 pt-7 pb-5 text-center shadow-2xl ring-4 ring-amber-200/60 sm:px-6 sm:pt-8 sm:pb-6"
         onClick={(e) => e.stopPropagation()}
       >
         {SPARKS.map(([left, top, size, delay, color], i) => (
@@ -93,24 +93,24 @@ export function WelcomePopup({ siteName }: { siteName: string }) {
             ✦
           </span>
         ))}
-        <div className="welcome-check mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4 border-green-200 bg-green-50">
-          <svg viewBox="0 0 24 24" className="h-11 w-11 text-green-500" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+        <div className="welcome-check mx-auto flex h-16 w-16 items-center sm:h-20 sm:w-20 justify-center rounded-full border-4 border-green-200 bg-green-50">
+          <svg viewBox="0 0 24 24" className="h-9 w-9 text-green-500 sm:h-11 sm:w-11" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         </div>
-        <h2 className="mt-4 text-2xl font-bold text-zinc-800">🎉 {t.welcomeTitle}</h2>
+        <h2 className="mt-4 text-xl leading-snug font-bold text-balance text-zinc-800 sm:text-2xl">🎉 {t.welcomeTitle}</h2>
         <p className="mt-2 text-sm text-zinc-600">{fill(t.welcomeHello, { name, site: siteName })}</p>
         <p className="text-sm text-zinc-600">{t.welcomeReady}</p>
-        <ul className="mx-auto mt-4 inline-block space-y-1 text-left text-sm text-zinc-600">
-          <li>💳 {t.welcomeTip1}</li>
-          <li>⚡ {t.welcomeTip2}</li>
-          <li>💬 {t.welcomeTip3}</li>
+        <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm text-zinc-600">
+          {([["💳", t.welcomeTip1], ["⚡", t.welcomeTip2], ["💬", t.welcomeTip3]] as const).map(([icon, text]) => (
+            <li key={icon} className="flex gap-2"><span className="w-5 shrink-0 text-center">{icon}</span><span>{text}</span></li>
+          ))}
         </ul>
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button type="button" onClick={close} className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-blue-700">
+          <button type="button" onClick={close} className="flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-blue-700">
             🛒 {t.welcomeShop}
           </button>
-          <Link href="/dashboard/deposit" onClick={close} className="rounded-lg bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700">
+          <Link href="/dashboard/deposit" onClick={close} className="flex items-center justify-center rounded-lg bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700">
             💳 {t.welcomeDeposit}
           </Link>
         </div>
