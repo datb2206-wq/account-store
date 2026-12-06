@@ -184,6 +184,10 @@ export const zh: Dictionary = {
     haveAccount: '已有账号？',
     noAccount: '还没有账号？',
     createOne: '立即注册',
+    welcomeTitle: "欢迎你，{name}！🎉",
+    welcomeBody: "账户已创建并已登录。充值余额即可立即购买账户。",
+    welcomeDeposit: "立即充值",
+    welcomeShop: "浏览商品",
     genericError: '出错了',
   },
   dashboard: {

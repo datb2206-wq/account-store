@@ -188,6 +188,10 @@ export const en = {
     haveAccount: 'Already have an account?',
     noAccount: "Don't have an account?",
     createOne: 'Create one',
+    welcomeTitle: "Welcome, {name}! 🎉",
+    welcomeBody: "Your account has been created and you are now signed in. Top up your balance to start buying accounts instantly.",
+    welcomeDeposit: "Top up now",
+    welcomeShop: "Browse products",
     genericError: 'Something went wrong',
   },
   dashboard: {

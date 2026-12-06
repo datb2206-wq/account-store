@@ -184,6 +184,10 @@ export const id: Dictionary = {
     haveAccount: 'Sudah punya akun?',
     noAccount: 'Belum punya akun?',
     createOne: 'Daftar sekarang',
+    welcomeTitle: "Selamat datang, {name}! 🎉",
+    welcomeBody: "Akun Anda telah dibuat dan Anda sudah masuk. Isi saldo untuk mulai membeli akun secara instan.",
+    welcomeDeposit: "Isi saldo",
+    welcomeShop: "Lihat produk",
     genericError: 'Terjadi kesalahan',
   },
   dashboard: {

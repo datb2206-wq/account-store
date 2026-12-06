@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/client';
 import { translateError } from '@/i18n/errors';
 import { Turnstile, type TurnstileHandle } from './turnstile';
 import { fbTrack } from '@/lib/fb-pixel';
+import { markWelcome } from './welcome-popup';
 
 type Field = 'email' | 'password' | 'username' | 'confirmPassword';
 type FieldErrors = Partial<Record<Field, string[]>>;
@@ -58,7 +59,10 @@ export function AuthForm({ mode, next, captchaSiteKey }: { mode: 'login' | 'regi
         );
         return;
       }
-      if (isRegister) fbTrack('CompleteRegistration', { status: true });
+      if (isRegister) {
+        fbTrack('CompleteRegistration', { status: true });
+        markWelcome(data.user?.username || String(data.user?.email ?? '').split('@')[0] || '');
+      }
       // Khách đăng ký / đăng nhập xong về thẳng trang chủ (danh sách sản phẩm), nhân viên vào admin
       router.replace(next ?? (data.user.role === 'USER' ? '/' : '/admin'));
       router.refresh();

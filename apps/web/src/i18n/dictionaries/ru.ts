@@ -184,6 +184,10 @@ export const ru: Dictionary = {
     haveAccount: 'Уже есть аккаунт?',
     noAccount: 'Нет аккаунта?',
     createOne: 'Зарегистрироваться',
+    welcomeTitle: "Добро пожаловать, {name}! 🎉",
+    welcomeBody: "Аккаунт создан, вы уже вошли. Пополните баланс, чтобы сразу покупать аккаунты.",
+    welcomeDeposit: "Пополнить баланс",
+    welcomeShop: "Смотреть товары",
     genericError: 'Что-то пошло не так',
   },
   dashboard: {

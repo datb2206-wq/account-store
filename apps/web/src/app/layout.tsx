@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { SiteChrome } from '@/components/site-chrome';
 import { StorefrontOnly } from '@/components/storefront-only';
+import { WelcomePopup } from '@/components/welcome-popup';
 import { I18nProvider } from '@/i18n/client';
 import { LOCALE_META, ogLocale, seoAlternates } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           {/* Màu, popup, nút liên hệ, mã theo dõi (Admin > Cài đặt website): không áp dụng trong /admin */}
           <StorefrontOnly><SiteChrome /></StorefrontOnly>
+          <WelcomePopup />
         </I18nProvider>
       </body>
     </html>

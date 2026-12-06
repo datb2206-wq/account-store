@@ -188,6 +188,10 @@ export const pt: Dictionary = {
     haveAccount: 'Já tem uma conta?',
     noAccount: 'Não tem uma conta?',
     createOne: 'Criar agora',
+    welcomeTitle: "Bem-vindo(a), {name}! 🎉",
+    welcomeBody: "Sua conta foi criada e você já está conectado. Adicione saldo para começar a comprar contas na hora.",
+    welcomeDeposit: "Adicionar saldo",
+    welcomeShop: "Ver produtos",
     genericError: 'Algo deu errado',
   },
   dashboard: {
