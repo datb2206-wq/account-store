@@ -42,7 +42,7 @@ var i=Node.prototype.insertBefore;Node.prototype.insertBefore=function(n,ref){if
 const inter = Inter({ subsets: ['latin', 'latin-ext', 'vietnamese'], display: 'swap', variable: '--font-inter' });
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { locale, locales, d, fx } = await getI18n();
+  const [{ locale, locales, d, fx }, site] = await Promise.all([getI18n(), getSiteConfig()]);
   return (
     <html lang={LOCALE_META[locale].htmlLang} className={inter.variable}>
       <head>
@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           {/* Màu, popup, nút liên hệ, mã theo dõi (Admin > Cài đặt website): không áp dụng trong /admin */}
           <StorefrontOnly><SiteChrome /></StorefrontOnly>
-          <WelcomePopup />
+          <WelcomePopup siteName={site.name} />
         </I18nProvider>
       </body>
     </html>
