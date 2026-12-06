@@ -160,7 +160,10 @@ export async function notifyAuditLog(auditId: string) {
     const ip = escapeHtml(a.ip ?? 'không rõ');
 
     if (a.action === 'auth.register') {
-      await sendAlert('newUser', `👤 <b>Thành viên mới đăng ký</b>\nTài khoản: <b>${who(a.actor)}</b>\nIP: <code>${ip}</code>`);
+      // Tài khoản bot Telegram tự tạo khi khách bấm Start: ghi ip = 'Bot Telegram'
+      const tgName = typeof after.telegramName === 'string' && after.telegramName ? ` (${escapeHtml(after.telegramName)})` : '';
+      const source = a.ip === 'Bot Telegram' ? `Nguồn: 🤖 Bot Telegram${tgName}` : `IP: <code>${ip}</code>`;
+      await sendAlert('newUser', `👤 <b>Thành viên mới đăng ký</b>\nTài khoản: <b>${who(a.actor)}</b>\n${source}`);
       return;
     }
     if (!a.actor || !STAFF.includes(a.actor.role)) return;
