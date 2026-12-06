@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const userAgent = req.headers.get('user-agent');
   if (!user || !valid) {
     // Sai nhiều lần từ cùng 1 IP (kể cả dò email không tồn tại) -> tự chặn IP theo bậc. Nhật ký chỉ ghi khi email có thật.
-    await recordFailedLogin(ip).catch((err) => console.error('auto block ip failed', err));
+    await recordFailedLogin(ip, { identifier: email, userAgent }).catch((err) => console.error('auto block ip failed', err));
     if (user) await writeAudit({ actorId: user.id, action: 'auth.login_failed', entity: 'User', entityId: user.id, after: { userAgent }, ip }).catch(() => null);
     return jsonError(401, 'Invalid email or password');
   }

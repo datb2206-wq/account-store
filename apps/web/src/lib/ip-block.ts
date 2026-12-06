@@ -5,7 +5,7 @@
 //  - Sai API key 20 lần / giờ, spam tạo hóa đơn nạp tiền, spam tải đơn hàng -> khóa VĨNH VIỄN
 // Mỗi lần khóa báo nhóm Telegram admin; IP thuộc khách đã từng nạp tiền thì báo thêm tin riêng 💎 để admin xem gỡ.
 // IPv6: khóa cả dải /64 (1 nhà mạng cấp cho khách nguyên dải, khách đổi địa chỉ trong dải là né được nếu chỉ khóa 1 địa chỉ).
-import { escapeHtml, sendAlert, usd } from '@accszone/core';
+import { escapeHtml, getConfig, sendAlert, usd } from '@accszone/core';
 import { prisma } from '@accszone/database';
 import { jsonError } from './http';
 import { rateLimit, resetRateLimit } from './rate-limit';
@@ -68,11 +68,18 @@ export async function clearIpBlockCache(ip: string) {
 
 const fmtMinutes = (m: number | null) => (m === null ? 'VĨNH VIỄN' : m >= 60 * 24 ? `${Math.round(m / 60 / 24)} ngày` : m >= 60 ? `${m / 60} giờ` : `${m} phút`);
 
+/** Thông tin thêm cho tin báo khóa IP */
+export type BlockContext = {
+  failCount?: number; // số lần đăng nhập sai (khóa do dò mật khẩu)
+  tried?: string[]; // email / tên đăng nhập đã thử từ IP này
+  userAgent?: string | null;
+};
+
 /**
  * Chặn IP (hoặc dải /64 của IPv6) do hệ thống tự phát hiện, rồi báo nhóm Telegram.
  * minutes = null -> vĩnh viễn. Trả về key đã chặn.
  */
-export async function autoBlockIp(ip: string, reason: string, minutes: number | null, attempts = 0) {
+export async function autoBlockIp(ip: string, reason: string, minutes: number | null, attempts = 0, ctx: BlockContext = {}) {
   if (!ip || ip === 'unknown') return null;
   const key = ipBlockKey(ip);
   const expiresAt = minutes === null ? null : new Date(Date.now() + minutes * 60_000);
@@ -83,56 +90,119 @@ export async function autoBlockIp(ip: string, reason: string, minutes: number | 
   });
   await Promise.all([clearIpBlockCache(ip), key !== ip && clearIpBlockCache(key)]);
   await prisma.auditLog
-    .create({ data: { actorId: null, action: 'ip.auto_block', entity: 'BlockedIp', entityId: row.id, after: { ip: key, reason, minutes, attempts }, ip } })
+    .create({ data: { actorId: null, action: 'ip.auto_block', entity: 'BlockedIp', entityId: row.id, after: { ip: key, reason, minutes, attempts, tried: ctx.tried ?? [] }, ip } })
     .catch(() => null);
-  await alertBlocked(ip, key, reason, minutes).catch(() => null);
+  await alertBlocked(ip, key, reason, minutes, ctx).catch((err) => console.warn('[ip-block] alert failed', err));
   return key;
 }
 
-async function alertBlocked(ip: string, key: string, reason: string, minutes: number | null) {
-  const where = key.endsWith('::/64') ? { startsWith: key.slice(0, -4) } : { equals: ip };
-  const owners = await prisma.user.findMany({
-    where: { OR: [{ lastLoginIp: where }, { registerIp: where }] },
-    select: { id: true, username: true, email: true, role: true },
-    take: 5,
-  });
-  const head = minutes === null ? '🚨 <b>Khóa VĨNH VIỄN IP</b>' : `🛡 <b>Khóa IP ${fmtMinutes(minutes)}</b>`;
-  const who = owners.length ? `\nIP này từng dùng bởi: ${owners.map((u) => `<b>${escapeHtml(u.username ?? u.email)}</b>${u.role !== 'USER' ? ' (ADMIN)' : ''}`).join(', ')}` : '';
-  await sendAlert('ipBlock', `${head}\nIP: <code>${escapeHtml(key)}</code>\nLý do: ${escapeHtml(reason)}${who}\nGỡ chặn: Admin → Block IP`);
+const LINE = '━━━━━━━━━━━━━━';
+// 06/12/2026 12:09:02 (giờ Việt Nam)
+function vnStamp(d = new Date()) {
+  const v = new Date(d.getTime() + 7 * 3_600_000).toISOString();
+  return `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)} ${v.slice(11, 19)}`;
+}
+const lockText = (minutes: number | null) => (minutes === null ? 'khoá vĩnh viễn' : `khoá ${fmtMinutes(minutes)}`);
+const sameIp = (ip: string, key: string, other: string | null) => !!other && (other === ip || (key.endsWith('::/64') && ipBlockKey(other) === key));
 
-  // Khách đã nạp tiền bị khóa: tin riêng để admin để ý gỡ (có thể khách quên mật khẩu, không phải kẻ gian)
-  if (!owners.length) return;
-  const paid = await prisma.transaction.groupBy({
-    by: ['userId'],
-    where: { userId: { in: owners.map((u) => u.id) }, type: 'DEPOSIT', status: 'COMPLETED' },
-    _sum: { amount: true },
+async function alertBlocked(ip: string, key: string, reason: string, minutes: number | null, ctx: BlockContext) {
+  const shown = key.endsWith('::/64') ? key : ip;
+  const tried = [...new Set((ctx.tried ?? []).map((t) => t.toLowerCase()))].slice(0, 10);
+  const cause = ctx.failCount ? `❌ Sai mật khẩu: ${ctx.failCount} lần → ${lockText(minutes)}` : `❌ ${escapeHtml(reason)} → ${lockText(minutes)}`;
+  const ipWhere = key.endsWith('::/64') ? { startsWith: key.slice(0, -4) } : { equals: ip };
+
+  // Khách liên quan: tài khoản bị thử đăng nhập từ IP này + tài khoản từng dùng IP này
+  const users = await prisma.user.findMany({
+    where: {
+      OR: [
+        ...(tried.length ? [{ email: { in: tried } }, { username: { in: tried, mode: 'insensitive' as const } }] : []),
+        { lastLoginIp: ipWhere },
+        { registerIp: ipWhere },
+      ],
+    },
+    select: { id: true, username: true, email: true, balance: true, lastLoginIp: true, registerIp: true },
+    take: 20,
   });
-  for (const p of paid) {
-    const u = owners.find((o) => o.id === p.userId);
-    if (!u || !p._sum.amount) continue;
+  const paid = users.length
+    ? await prisma.transaction.groupBy({ by: ['userId'], where: { userId: { in: users.map((u) => u.id) }, type: 'DEPOSIT', status: 'COMPLETED' }, _sum: { amount: true } })
+    : [];
+  const brl = Number(((await getConfig('currency.rates').catch(() => null)) as Record<string, number> | null)?.BRL ?? 0);
+  const money = (v: { toString(): string }) => {
+    const n = Number(v.toString());
+    return brl > 0 ? `${usd(n)} (≈ R$ ${(n * brl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : usd(n);
+  };
+
+  // Tin 1: khách đã nạp tiền -> tin riêng, cần hỗ trợ
+  const depositors = paid.filter((p) => p._sum.amount && Number(p._sum.amount) > 0).slice(0, 3);
+  for (const p of depositors) {
+    const u = users.find((x) => x.id === p.userId)!;
+    const own = sameIp(ip, key, u.lastLoginIp) || sameIp(ip, key, u.registerIp);
     await sendAlert(
       'ipBlock',
-      `💎 <b>Khách đã nạp tiền bị khóa IP</b>\nKhách: <b>${escapeHtml(u.username ?? u.email)}</b> (đã nạp ${usd(p._sum.amount)})\nIP: <code>${escapeHtml(key)}</code> · ${fmtMinutes(minutes)}\nLý do: ${escapeHtml(reason)}\nNếu là khách thật quên mật khẩu: Admin → Block IP → Gỡ chặn.`,
+      [
+        '💎 <b>KHÁCH ĐÃ NẠP BỊ KHOÁ · CẦN HỖ TRỢ</b>',
+        LINE,
+        `👤 Khách: <b>${escapeHtml(u.username ?? u.email)}</b>`,
+        `💰 Đã nạp: ${money(p._sum.amount!)} · Số dư: ${money(u.balance)}`,
+        `🌐 IP: <code>${escapeHtml(shown)}</code> ${own ? '(✅ đúng IP của khách)' : '(⚠️ IP lạ)'}`,
+        cause,
+        `🕒 ${vnStamp()}`,
+        LINE,
+        own
+          ? '🆘 Nhiều khả năng khách quên mật khẩu.\n👉 Khi khách nhắn: gỡ khoá tại Admin → Block IP hoặc đổi mật khẩu hộ khách.'
+          : '⚠️ Có thể người khác đang dò tài khoản của khách, xác nhận với khách trước khi gỡ khoá.',
+      ].join('\n'),
+      { time: false },
     );
   }
+  if (depositors.length) return;
+
+  // Tin 2: không phải khách đã nạp
+  const permanent = minutes === null;
+  const ua = ctx.userAgent?.trim();
+  await sendAlert(
+    'ipBlock',
+    [
+      permanent ? `🚨 <b>KHOÁ VĨNH VIỄN IP · ${ctx.failCount ? 'SAI MẬT KHẨU' : 'SPAM'}</b>` : `🔒 <b>KHOÁ IP · ${ctx.failCount ? 'SAI MẬT KHẨU' : 'SPAM'}</b>`,
+      LINE,
+      `🌐 IP: <code>${escapeHtml(shown)}</code>`,
+      ...(tried.length ? [`👤 Tài khoản đã thử: ${escapeHtml(tried.join(', '))}`] : []),
+      cause,
+      `🕒 ${vnStamp()}`,
+      ...(ua ? [`📱 ${escapeHtml(ua.length > 40 ? `${ua.slice(0, 40)}…` : ua)}`] : []),
+      LINE,
+      ctx.failCount ? 'ℹ️ Không phải khách đã nạp – nhiều khả năng là người dò mật khẩu.' : 'ℹ️ Không phải khách đã nạp.',
+      permanent ? '⛔ Không tự mở. Gỡ tại Admin → Block IP nếu cần.' : `⏳ Hết ${fmtMinutes(minutes)} sẽ tự mở.`,
+    ].join('\n'),
+    { time: false },
+  );
 }
 
+const idsKey = (key: string) => `loginfail24ids:${key}`;
+const uaKey = (key: string) => `loginfail24ua:${key}`;
+
 /** Gọi khi đăng nhập sai mật khẩu. Trả về true nếu IP vừa bị tự động chặn. */
-export async function recordFailedLogin(ip: string) {
+export async function recordFailedLogin(ip: string, info: { identifier?: string; userAgent?: string | null } = {}) {
   if (!ip || ip === 'unknown') return false;
-  const k = `loginfail24:${ipBlockKey(ip)}`;
-  const res = await getRedis().multi().incr(k).expire(k, FAIL_WINDOW_SEC, 'NX').exec();
+  const key = ipBlockKey(ip);
+  const k = `loginfail24:${key}`;
+  const m = getRedis().multi().incr(k).expire(k, FAIL_WINDOW_SEC, 'NX');
+  if (info.identifier) m.sadd(idsKey(key), info.identifier.slice(0, 80)).expire(idsKey(key), FAIL_WINDOW_SEC);
+  if (info.userAgent) m.set(uaKey(key), info.userAgent.slice(0, 300), 'EX', FAIL_WINDOW_SEC);
+  const res = await m.exec();
   const n = Number(res?.[0]?.[1] ?? 0);
   const tier = LOGIN_FAIL_TIERS.find(([at]) => n === at) ?? (n > LOGIN_FAIL_TIERS.at(-1)![0] ? LOGIN_FAIL_TIERS.at(-1) : undefined);
   if (!tier) return false;
-  await autoBlockIp(ip, `Đăng nhập sai ${n} lần trong 24 giờ`, tier[1], n);
+  const [tried, userAgent] = await Promise.all([getRedis().smembers(idsKey(key)).catch(() => []), getRedis().get(uaKey(key)).catch(() => null)]);
+  await autoBlockIp(ip, `Đăng nhập sai ${n} lần trong 24 giờ`, tier[1], n, { failCount: n, tried, userAgent });
   return true;
 }
 
 /** Đăng nhập đúng: xóa bộ đếm sai của IP (admin gõ nhầm vài lần rồi vào được thì không bị tính dồn) */
 export async function clearFailedLogins(ip: string) {
   if (!ip || ip === 'unknown') return;
-  await getRedis().del(`loginfail24:${ipBlockKey(ip)}`).catch(() => null);
+  const key = ipBlockKey(ip);
+  await getRedis().del(`loginfail24:${key}`, idsKey(key), uaKey(key)).catch(() => null);
 }
 
 /**
