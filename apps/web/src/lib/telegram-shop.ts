@@ -64,6 +64,7 @@ interface Ctx {
   user: { id: string; email: string; username: string | null; balance: Prisma.Decimal; status: string; createdAt: Date } | null;
   banned: boolean;
   isNew: boolean; // tài khoản vừa được tạo tự động ở lần nhắn này
+  newPassword?: string; // mật khẩu web của tài khoản vừa tạo (chỉ gửi 1 lần trong tin chào mừng)
 }
 
 // Sản phẩm khách được thấy: giống điều kiện mua trong purchase()
@@ -224,10 +225,12 @@ async function buildCtx(settings: ShopBotSettings, siteUrl: string, chatId: numb
   const isLocale = (v: unknown): v is Locale => typeof v === 'string' && (enabled as readonly string[]).includes(v);
   let user = await prisma.user.findUnique({ where: { telegramId: String(from.id) }, select: userSelect });
   let isNew = false;
+  let newPassword: string | undefined;
   if (!user && autoCreate) {
     const created = await createTelegramAccount(from.id, displayName(from) || null, defaultLocale);
     user = created ? await prisma.user.findUnique({ where: { id: created.id }, select: userSelect }) : null;
     isNew = !!user;
+    newPassword = (created as { password?: string } | null)?.password;
   }
   const saved = user ? null : await getRedis().get(`tg:lang:${from.id}`).catch(() => null);
   // Ngôn ngữ: theo tài khoản (khách đổi trong bot / web) -> ngôn ngữ mặc định của web (không theo ngôn ngữ app Telegram)
@@ -251,6 +254,7 @@ async function buildCtx(settings: ShopBotSettings, siteUrl: string, chatId: numb
     user: user && user.status !== 'BANNED' ? user : null,
     banned: user?.status === 'BANNED',
     isNew,
+    newPassword,
   };
 }
 
@@ -447,7 +451,13 @@ const menuRow = (ctx: Ctx) => [{ text: ctx.t.btnMenu, callback_data: 'm' }];
 
 async function showHome(ctx: Ctx, fresh = false) {
   if (ctx.isNew) {
-    await sendText(ctx.token, ctx.chatId, tr(ctx.t, 'welcomeNew', { account: escapeHtml(accountName(ctx)) }));
+    await sendText(
+      ctx.token,
+      ctx.chatId,
+      ctx.newPassword
+        ? tr(ctx.t, 'welcomeNewPw', { account: escapeHtml(accountName(ctx)), password: escapeHtml(ctx.newPassword), site: escapeHtml(ctx.siteUrl.replace(/^https?:\/\//, '')) })
+        : tr(ctx.t, 'welcomeNew', { account: escapeHtml(accountName(ctx)) }),
+    );
     // Tài khoản tự tạo có luôn API key (mua qua API / dán vào bot khác)
     if (ctx.user) {
       const key = await getApiKey(ctx.user.id, true).catch(() => null);

@@ -1,6 +1,6 @@
 // Tài khoản tạo tự động khi khách bấm Start ở bot Telegram bán hàng (không cần đăng ký trên web).
-// Email là địa chỉ giữ chỗ (không gửi được thư), tên đăng nhập tg_<Telegram ID>; khách tự đặt mật khẩu trong bot để đăng nhập web.
-import { randomBytes } from 'node:crypto';
+// Email là địa chỉ giữ chỗ (không gửi được thư), tên đăng nhập tg_<Telegram ID>, mật khẩu ngẫu nhiên gửi cho khách trong tin chào mừng.
+import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@accszone/database';
 import type { Locale } from '@/i18n/config';
@@ -10,19 +10,24 @@ export const TG_EMAIL_DOMAIN = 'telegram.invalid'; // .invalid: tên miền dàn
 export const isTelegramPlaceholderEmail = (email: string) => email.endsWith(`@${TG_EMAIL_DOMAIN}`);
 export const telegramUsername = (telegramId: number | string) => `tg_${telegramId}`;
 
+// 10 ký tự dễ đọc (bỏ 0/O, 1/l/I) để khách gõ tay được
+const PW_CHARS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newPassword = () => Array.from({ length: 10 }, () => PW_CHARS[randomInt(PW_CHARS.length)]).join('');
+
 export async function createTelegramAccount(telegramId: number, telegramName: string | null, locale: Locale) {
   const id = String(telegramId);
-  // Mật khẩu ngẫu nhiên không ai biết: chưa đặt mật khẩu trong bot thì không đăng nhập web được
-  const passwordHash = await bcrypt.hash(randomBytes(24).toString('base64url'), 10);
+  // Mật khẩu ngẫu nhiên gửi cho khách trong tin chào mừng (đăng nhập web được ngay, đổi trong 👤 Tài khoản)
+  const password = newPassword();
+  const passwordHash = await bcrypt.hash(password, 10);
   const create = (username: string | null) =>
     prisma.user.create({
       data: { email: `tg_${id}@${TG_EMAIL_DOMAIN}`, username, passwordHash, telegramId: id, telegramName, locale, emailOptOut: true },
       select: { id: true },
     });
   // Tài khoản mới thật sự được tạo -> ghi nhật ký "Tạo tài khoản" (kèm báo Telegram admin "Thành viên mới")
-  const logNew = async (u: { id: string }) => {
+  const logNew = async (u: { id: string }): Promise<{ id: string; password?: string }> => {
     await writeAudit({ actorId: u.id, action: 'auth.register', entity: 'User', entityId: u.id, after: { via: 'telegram', telegramName }, ip: 'Bot Telegram' }).catch(() => null);
-    return u;
+    return { id: u.id, password };
   };
   try {
     return await logNew(await create(telegramUsername(id)));
