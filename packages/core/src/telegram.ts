@@ -65,15 +65,29 @@ export async function siteName() {
 
 export type InlineKeyboard = ({ text: string; callback_data: string } | { text: string; url: string })[][];
 
-export async function sendTelegram(botToken: string, chatId: string, text: string, keyboard?: InlineKeyboard) {
+export async function sendTelegram(botToken: string, chatId: string, text: string, keyboard?: InlineKeyboard, retried = false): Promise<void> {
   const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, ...(keyboard?.length && { reply_markup: { inline_keyboard: keyboard } }) }),
     signal: AbortSignal.timeout(8_000),
   });
-  const data = (await res.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; description?: string; parameters?: { migrate_to_chat_id?: number } } | null;
+  // Nhóm được Telegram nâng lên supergroup (VD sau khi thêm admin) -> mã nhóm đổi: tự lưu mã mới vào cấu hình rồi gửi lại
+  const moved = data?.parameters?.migrate_to_chat_id;
+  if (!data?.ok && moved && !retried) {
+    await migrateTelegramChat(chatId, String(moved)).catch((err) => console.warn(`[telegram] chat migrate save failed: ${err instanceof Error ? err.message : err}`));
+    return sendTelegram(botToken, String(moved), text, keyboard, true);
+  }
   if (!data?.ok) throw new Error(data?.description ?? `Telegram HTTP ${res.status}`);
+}
+
+async function migrateTelegramChat(oldId: string, newId: string) {
+  const n = await prisma.$executeRaw`UPDATE "system_configs" SET "value" = jsonb_set("value", '{chatId}', to_jsonb(${newId}::text)) WHERE "key" = 'telegram' AND "value"->>'chatId' = ${oldId}`;
+  if (n) {
+    cached = null;
+    console.warn(`[telegram] group upgraded to supergroup: chatId ${oldId} -> ${newId}`);
+  }
 }
 
 // keyboard: nút bấm dưới tin (chỉ gắn khi bật "Nhận lệnh admin", vì bot admin mới xử lý được nút)

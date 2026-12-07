@@ -462,7 +462,13 @@ export async function watchSupplierBalances() {
     if (recovered.length) await prisma.telegramAlert.updateMany({ where: { key: { in: recovered.map((b) => `balance-low:${b.id}`) } }, data: { state: null, sentAt: new Date() } });
     if (!fresh.length && !recovered.length) return { sent: false };
     const head = recovered.map((b) => `✅ <b>${escapeHtml(b.name)}</b> đã được nạp lại: <b>${vnd(b.vnd)}</b> (trên ${vnd(LOW_BALANCE_VND)})`);
-    return { sent: await sendToGroup(head.length ? `${head.join('\n')}\n\n${r.text}` : r.text, true) };
+    try {
+      return { sent: await sendToGroup(head.length ? `${head.join('\n')}\n\n${r.text}` : r.text, true) };
+    } catch (err) {
+      // Gửi không được -> bỏ đánh dấu "đã báo" để 10 phút sau thử lại, không phải đợi 6 giờ
+      if (fresh.length) await prisma.telegramAlert.deleteMany({ where: { key: { in: fresh.map((id) => `balance-low:${id}`) } } }).catch(() => null);
+      throw err;
+    }
   } catch (err) {
     console.warn(`[telegram] balance watch failed: ${err instanceof Error ? err.message : err}`);
     return { sent: false };
